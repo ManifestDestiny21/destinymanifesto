@@ -44,7 +44,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ statuses });
   }
 
-  const entries = await fetchSavedJobsForUser(supabase, user.id);
+  const { entries, loadFailed } = await fetchSavedJobsForUser(supabase, user.id);
+  if (loadFailed) {
+    return NextResponse.json(
+      { error: "Could not load your saved jobs right now. Please try again." },
+      { status: 503 }
+    );
+  }
   return NextResponse.json({
     applications: entries.map(({ application, job }) => ({
       ...application,

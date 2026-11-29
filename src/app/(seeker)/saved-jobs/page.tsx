@@ -15,7 +15,7 @@ const STATUS_COLORS: Record<ApplicationStatus, string> = {
 
 export default async function SavedJobsPage() {
   const { supabase, user } = await requireRole("job_seeker");
-  const entries = await fetchSavedJobsForUser(supabase, user.id);
+  const { entries, loadFailed, detailsUnavailable } = await fetchSavedJobsForUser(supabase, user.id);
 
   return (
     <div>
@@ -23,7 +23,20 @@ export default async function SavedJobsPage() {
         title="Saved jobs & applications"
         subtitle="Track where you've saved, applied, and interviewed."
       />
-      {entries.length === 0 ? (
+      {loadFailed ? (
+        <Card>
+          <p className="text-sm text-[#964219]">
+            We couldn&apos;t load your saved jobs right now. Your saved jobs and applications
+            are safe — please refresh in a few minutes.
+          </p>
+        </Card>
+      ) : null}
+      {detailsUnavailable ? (
+        <p className="mb-4 rounded-xl border border-[#964219]/25 bg-[#964219]/8 px-3 py-2 text-xs text-[#964219]">
+          Some job details couldn&apos;t be loaded right now. Refresh to try again.
+        </p>
+      ) : null}
+      {!loadFailed && entries.length === 0 ? (
         <Card>
           <p className="text-sm text-[#7a7974]">
             No saved jobs or applications yet. Browse the{" "}
@@ -39,10 +52,21 @@ export default async function SavedJobsPage() {
             <Card key={application.id}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <Link href={`/jobs/${job.id}`} className="font-semibold hover:text-[#01696f]">
-                    {job.title}
-                  </Link>
-                  <p className="text-sm text-[#7a7974]">{job.employer}</p>
+                  {job ? (
+                    <>
+                      <Link href={`/jobs/${job.id}`} className="font-semibold hover:text-[#01696f]">
+                        {job.title}
+                      </Link>
+                      <p className="text-sm text-[#7a7974]">{job.employer}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-semibold">Listing no longer available</p>
+                      <p className="text-sm text-[#7a7974]">
+                        This job was removed or is temporarily unavailable.
+                      </p>
+                    </>
+                  )}
                 </div>
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_COLORS[application.status]}`}
@@ -61,12 +85,14 @@ export default async function SavedJobsPage() {
                 </p>
               ) : null}
               <div className="mt-3 flex gap-2">
-                <Link
-                  href={`/jobs/${job.id}`}
-                  className="rounded-xl bg-[#01696f] px-3 py-1.5 text-xs font-semibold text-white"
-                >
-                  View job
-                </Link>
+                {job ? (
+                  <Link
+                    href={`/jobs/${job.id}`}
+                    className="rounded-xl bg-[#01696f] px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    View job
+                  </Link>
+                ) : null}
                 <Link
                   href="/messages/compose"
                   className="rounded-xl border px-3 py-1.5 text-xs font-semibold"

@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ApplicationStatus, Job } from "@/lib/types";
-import { fetchLiveJobs } from "@/lib/jobs/fetch-jobs";
+import { fetchVisibleJobsByIds } from "@/lib/jobs/fetch-jobs";
+import { isPersistableJobId } from "@/lib/jobs/ids";
+
+export { isPersistableJobId };
+
+const MAX_SAVED_APPLICATIONS = 200;
 
 export type JobApplicationRow = {
   id: string;
@@ -12,13 +17,6 @@ export type JobApplicationRow = {
   created_at: string;
   updated_at: string;
 };
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export function isPersistableJobId(jobId: string): boolean {
-  return UUID_RE.test(jobId);
-}
 
 export async function fetchApplicationStatusMap(
   supabase: SupabaseClient,
@@ -41,30 +39,49 @@ export async function fetchApplicationStatusMap(
   return map;
 }
 
+export type SavedJobEntry = {
+  application: JobApplicationRow;
+  /** null when the listing was hidden, removed, or couldn't be loaded. */
+  job: Job | null;
+};
+
+export type SavedJobsResult = {
+  entries: SavedJobEntry[];
+  /** The saved-jobs list itself could not be read. */
+  loadFailed: boolean;
+  /** Some listing details could not be read; those entries have `job: null`. */
+  detailsUnavailable: boolean;
+};
+
 export async function fetchSavedJobsForUser(
   supabase: SupabaseClient,
   userId: string
-): Promise<Array<{ application: JobApplicationRow; job: Job }>> {
+): Promise<SavedJobsResult> {
   const { data: applications, error } = await supabase
     .from("job_applications")
     .select("*")
     .eq("user_id", userId)
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(MAX_SAVED_APPLICATIONS);
 
-  if (error || !applications?.length) {
-    return [];
+  if (error) {
+    console.error("[job-applications] could not load saved jobs:", error.message);
+    return { entries: [], loadFailed: true, detailsUnavailable: false };
   }
 
-  const { jobs: liveJobs } = await fetchLiveJobs();
-  const jobById = new Map(liveJobs.map((job) => [job.id, job]));
+  if (!applications?.length) {
+    return { entries: [], loadFailed: false, detailsUnavailable: false };
+  }
 
-  return (applications as JobApplicationRow[])
-    .map((application) => {
-      const job = jobById.get(application.job_id);
-      if (!job) return null;
-      return { application, job };
-    })
-    .filter((entry): entry is { application: JobApplicationRow; job: Job } => entry !== null);
+  const rows = applications as JobApplicationRow[];
+  const { jobs, ok } = await fetchVisibleJobsByIds(rows.map((row) => row.job_id));
+
+  return {
+    // Keep entries whose listing was hidden or removed so users can still see their history.
+    entries: rows.map((application) => ({ application, job: jobs.get(application.job_id) ?? null })),
+    loadFailed: false,
+    detailsUnavailable: !ok,
+  };
 }
 
 export function formatAppliedDate(iso: string | null | undefined): string | undefined {

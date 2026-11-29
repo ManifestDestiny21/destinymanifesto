@@ -17,8 +17,10 @@ export default function PrivacyPage() {
         protect our users.
       </p>
       <p>
-        You may request access, correction, or deletion of your data by
-        contacting our support team.
+        You can permanently delete your account and its data at any time from
+        Settings (job seekers) or Company Profile (employers). You may also
+        request access, correction, or deletion of your data by contacting our
+        support team.
       </p>
       <p className="text-xs text-slate-400">
         This is a placeholder policy. Replace with your finalized legal copy

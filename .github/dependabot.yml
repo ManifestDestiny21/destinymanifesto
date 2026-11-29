@@ -8,6 +8,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+        # Pre-1.0 packages can break on a "minor" bump; give them their own PRs.
+        # @supabase/ssr handles login cookies, so test sign-in before merging it.
+        exclude-patterns:
+          - "@supabase/ssr"
 
   - package-ecosystem: github-actions
     directory: /

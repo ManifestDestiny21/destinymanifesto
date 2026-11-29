@@ -4,21 +4,13 @@ import { requireRole } from "@/lib/auth/guards";
 import { bootstrapJobSeekerProfile } from "@/lib/user-profile-server";
 import { normalizeOnboardingProfile } from "@/lib/user-profile";
 
-function OnboardingSetupError({ detail }: { detail?: string }) {
+function OnboardingSetupError() {
   return (
     <main className="mx-auto max-w-lg px-6 py-12">
       <h1 className="text-2xl font-semibold text-[#28251d]">Could not start onboarding</h1>
       <p className="mt-3 text-sm text-[#7a7974]">
-        You are signed in, but Supabase could not create your profile row yet.
-      </p>
-      {detail ? (
-        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {detail}
-        </p>
-      ) : null}
-      <p className="mt-4 text-sm text-[#7a7974]">
-        Apply the database migrations (see{" "}
-        <code className="text-xs">supabase/README.md</code>), then refresh this page.
+        You&apos;re signed in, but we couldn&apos;t set up your profile just now. Nothing
+        you&apos;ve entered has been lost. Please wait a minute and try again.
       </p>
       <div className="mt-6 flex gap-3">
         <Link
@@ -38,10 +30,10 @@ function OnboardingSetupError({ detail }: { detail?: string }) {
 export default async function OnboardingPage() {
   const { supabase, user } = await requireRole("job_seeker");
 
-  const { profile, error } = await bootstrapJobSeekerProfile(supabase, user.id);
+  const { profile } = await bootstrapJobSeekerProfile(supabase, user.id);
 
   if (!profile) {
-    return <OnboardingSetupError detail={error} />;
+    return <OnboardingSetupError />;
   }
 
   return <OnboardingFlow profile={normalizeOnboardingProfile(profile)} />;

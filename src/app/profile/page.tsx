@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CompanyProfileForm } from "@/components/company-profile-form";
+import { DeleteAccountSection } from "@/components/delete-account-section";
 import { CompanyProfile } from "@/lib/types";
 import { requireRole } from "@/lib/auth/guards";
 import { hasCompleteCompanyProfile } from "@/lib/employer/company-profile";
@@ -19,7 +20,8 @@ export default async function ProfilePage({ searchParams }: Props) {
     .maybeSingle();
 
   if (error) {
-    throw new Error(error.message);
+    console.error("[employer profile] load:", error.message);
+    throw new Error("Could not load your company profile.");
   }
 
   const profile = (data as CompanyProfile | null) ?? null;
@@ -42,6 +44,7 @@ export default async function ProfilePage({ searchParams }: Props) {
         profile={profile}
         redirectToNewJobAfterSave={setup === "required"}
       />
+      <DeleteAccountSection role="employer" />
     </main>
   );
 }
