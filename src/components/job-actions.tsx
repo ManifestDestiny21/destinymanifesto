@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApplicationStatus } from "@/lib/types";
-import { isPersistableJobId } from "@/lib/job-applications";
+import { isPersistableJobId } from "@/lib/jobs/ids";
 
 type Props = {
   jobId: string;

@@ -28,8 +28,8 @@ export default async function SeekerDashboardPage() {
   const name = displayName(profile);
   const completion = calculateProfileCompletion(profile);
 
-  const { jobs, source } = await fetchLiveJobs(seekerLocation);
-  const topJobs = jobs.slice(0, 2);
+  const { jobs, source } = await fetchLiveJobs(seekerLocation, { pageSize: 2 });
+  const topJobs = jobs;
   const applicationStatuses = await fetchApplicationStatusMap(
     supabase,
     user.id,
@@ -110,6 +110,16 @@ export default async function SeekerDashboardPage() {
         </div>
         {source === "supabase" ? (
           <p className="mb-3 text-xs text-[#437a22]">Live matches from employer postings</p>
+        ) : null}
+        {source === "unavailable" ? (
+          <p role="alert" className="mb-3 text-xs text-[#964219]">
+            We&apos;re having trouble loading job listings right now. Try again in a few minutes.
+          </p>
+        ) : null}
+        {source === "supabase" && topJobs.length === 0 ? (
+          <p className="mb-3 text-xs text-[#7a7974]">
+            No live listings near you yet — check back soon.
+          </p>
         ) : null}
         <div className="space-y-4">
           {topJobs.map((job) => (

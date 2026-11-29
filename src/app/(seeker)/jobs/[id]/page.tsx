@@ -24,6 +24,22 @@ export default async function JobDetailPage({
   const profile = profileRow ? normalizeOnboardingProfile(profileRow) : null;
   const seekerLocation = resolveSeekerLocation(profile);
   const { job, source } = await fetchLiveJobById(id, seekerLocation);
+  if (source === "unavailable") {
+    return (
+      <div>
+        <Link href="/jobs" className="text-sm font-medium text-[#01696f]">
+          ← Back to jobs
+        </Link>
+        <Card className="mt-4">
+          <h1 className="text-lg font-semibold">This listing can&apos;t be loaded right now</h1>
+          <p className="mt-2 text-sm text-[#7a7974]">
+            We&apos;re having trouble reaching job listings. Nothing you&apos;ve saved is lost —
+            please try again in a few minutes.
+          </p>
+        </Card>
+      </div>
+    );
+  }
   if (!job) notFound();
 
   const statuses = await fetchApplicationStatusMap(supabase, user.id, [job.id]);
