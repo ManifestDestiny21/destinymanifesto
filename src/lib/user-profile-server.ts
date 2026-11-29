@@ -58,10 +58,10 @@ export async function bootstrapJobSeekerProfile(
     if (adminError?.message) attempts.push(adminError.message);
   }
 
-  return {
-    profile: null,
-    error:
-      attempts.join(" | ") ||
-      "Could not create your profile row. Apply the database migrations (see supabase/README.md).",
-  };
+  // Details stay in server logs; users only ever see a generic message.
+  console.error(
+    "[profile] could not create profile row (are the migrations applied? see supabase/README.md):",
+    attempts.join(" | ") || "no error returned"
+  );
+  return { profile: null, error: "Could not set up your profile." };
 }

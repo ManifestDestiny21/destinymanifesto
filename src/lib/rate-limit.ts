@@ -13,6 +13,7 @@ export const RATE_LIMITS = {
   "user-profile:update": { limit: 240, windowSeconds: 3600 },
   "job-applications:write": { limit: 120, windowSeconds: 3600 },
   "job-reports:create": { limit: 20, windowSeconds: 3600 },
+  "account:delete": { limit: 5, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitAction = keyof typeof RATE_LIMITS;

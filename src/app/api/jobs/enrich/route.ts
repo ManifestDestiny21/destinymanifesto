@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/api-errors";
 import { isBearerAuthorized } from "@/lib/auth/bearer";
 import { enrichAndSaveJob } from "@/lib/jobs/persist-enrichment";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     .is("ai_summary", null);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError("enrich: load jobs", error, "Could not load jobs.", 500);
   }
 
   const results: { id: string; ok: boolean; error?: string }[] = [];
