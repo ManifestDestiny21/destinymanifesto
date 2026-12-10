@@ -82,3 +82,26 @@ export async function dismissJobReports(formData: FormData) {
 
   revalidatePath("/admin");
 }
+
+/** Close out a flagged or reported message: "confirmed" = it was a problem, "dismissed" = false alarm. */
+export async function reviewMessage(formData: FormData) {
+  const admin = await adminClientForCaller();
+  const messageId = uuid.parse(formData.get("messageId"));
+  const outcome = z.enum(["confirmed", "dismissed"]).parse(formData.get("outcome"));
+  const now = new Date().toISOString();
+
+  const { error } = await admin
+    .from("messages")
+    .update({ flag_reviewed_at: now })
+    .eq("id", messageId);
+  fail("review message", error);
+
+  const { error: reportError } = await admin
+    .from("message_reports")
+    .update({ status: outcome === "confirmed" ? "resolved" : "dismissed", reviewed_at: now })
+    .eq("message_id", messageId)
+    .eq("status", "open");
+  fail("review message reports", reportError);
+
+  revalidatePath("/admin");
+}

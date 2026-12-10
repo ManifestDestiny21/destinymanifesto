@@ -5,9 +5,10 @@ import { DbJob } from "@/lib/types";
 type Props = {
   jobs: DbJob[];
   canPostJobs?: boolean;
+  applicantCounts?: Record<string, { total: number; new: number }>;
 };
 
-export function JobsTable({ jobs, canPostJobs = true }: Props) {
+export function JobsTable({ jobs, canPostJobs = true, applicantCounts = {} }: Props) {
   if (!jobs.length) {
     return (
       <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -34,6 +35,7 @@ export function JobsTable({ jobs, canPostJobs = true }: Props) {
             <th className="px-4 py-3 font-semibold">Location</th>
             <th className="px-4 py-3 font-semibold">Salary</th>
             <th className="px-4 py-3 font-semibold">Felon-Friendly</th>
+            <th className="px-4 py-3 font-semibold">Applicants</th>
             <th className="px-4 py-3 font-semibold">Posted</th>
             <th className="px-4 py-3 font-semibold">Actions</th>
           </tr>
@@ -55,6 +57,16 @@ export function JobsTable({ jobs, canPostJobs = true }: Props) {
               <td className="px-4 py-3">{job.location}</td>
               <td className="px-4 py-3">{job.salary_range ?? "—"}</td>
               <td className="px-4 py-3">{job.felon_friendly ? "Yes" : "No"}</td>
+              <td className="px-4 py-3">
+                <Link href={`/employer/jobs/${job.id}/applicants`} className="text-blue-700 underline">
+                  {applicantCounts[job.id]?.total ?? 0}
+                </Link>
+                {applicantCounts[job.id]?.new ? (
+                  <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">
+                    {applicantCounts[job.id].new} new
+                  </span>
+                ) : null}
+              </td>
               <td className="px-4 py-3">
                 {new Date(job.created_at).toLocaleDateString()}
               </td>

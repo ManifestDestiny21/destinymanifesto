@@ -107,6 +107,11 @@ export default async function JobDetailPage({
           initialStatus={applicationStatus}
           liveJob={source === "supabase"}
           layout="detail"
+          shareAvailability={{
+            resume: Boolean(profile?.resume_url),
+            phone: Boolean(profile?.phone),
+            about: Boolean(profile?.about),
+          }}
         />
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
