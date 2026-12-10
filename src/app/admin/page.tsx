@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { dismissJobReports, setEmployerStatus, setJobHidden } from "@/app/admin/actions";
+import { dismissJobReports, reviewMessage, setEmployerStatus, setJobHidden } from "@/app/admin/actions";
+import { SCAM_SIGNAL_LABELS, type ScamSignal } from "@/lib/messaging/scam-signals";
 import { requireAdmin } from "@/lib/auth/guards";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -34,6 +35,27 @@ type Report = {
 };
 
 type HiddenJob = { id: string; title: string; hidden_reason: string | null; employer_id: string };
+
+type ReviewMessage = {
+  id: string;
+  body: string;
+  sender_id: string;
+  flag_reasons: string[];
+  created_at: string;
+  conversations: { employer_id: string; seeker_id: string } | null;
+};
+
+type MessageReport = {
+  message_id: string;
+  reason: string;
+  details: string | null;
+  messages: ReviewMessage | null;
+};
+
+type ReviewItem = {
+  message: ReviewMessage;
+  reports: { reason: string; details: string | null }[];
+};
 
 const button = "rounded-md px-3 py-1.5 text-xs font-semibold";
 
@@ -77,7 +99,45 @@ export default async function AdminPage() {
       .limit(50),
   ]);
 
-  const loadError = pending.error ?? rejected.error ?? reports.error ?? hiddenJobs.error;
+  const messageFields = "id, body, sender_id, flag_reasons, created_at, conversations(employer_id, seeker_id)";
+  const [flaggedMessages, messageReports] = await Promise.all([
+    admin
+      .from("messages")
+      .select(messageFields)
+      .eq("flagged", true)
+      .is("flag_reviewed_at", null)
+      .order("created_at", { ascending: true })
+      .limit(50),
+    admin
+      .from("message_reports")
+      .select(`message_id, reason, details, messages(${messageFields})`)
+      .eq("status", "open")
+      .order("created_at", { ascending: true })
+      .limit(100),
+  ]);
+
+  // One review item per message, whether it was auto-flagged, reported, or both.
+  const reviewItems = new Map<string, ReviewItem>();
+  for (const message of (flaggedMessages.data ?? []) as unknown as ReviewMessage[]) {
+    reviewItems.set(message.id, { message, reports: [] });
+  }
+  for (const report of (messageReports.data ?? []) as unknown as MessageReport[]) {
+    if (!report.messages) continue;
+    const item = reviewItems.get(report.message_id) ?? { message: report.messages, reports: [] };
+    item.reports.push({ reason: report.reason, details: report.details });
+    reviewItems.set(report.message_id, item);
+  }
+
+  const employerIds = [
+    ...new Set([...reviewItems.values()].map((item) => item.message.conversations?.employer_id).filter(Boolean)),
+  ] as string[];
+  const { data: messageCompanies } = employerIds.length
+    ? await admin.from("company_profiles").select("user_id, company_name").in("user_id", employerIds)
+    : { data: [] as { user_id: string; company_name: string }[] };
+  const companyNames = new Map((messageCompanies ?? []).map((c) => [c.user_id, c.company_name]));
+
+  const loadError =
+    pending.error ?? rejected.error ?? reports.error ?? hiddenJobs.error ?? flaggedMessages.error ?? messageReports.error;
   if (loadError) {
     console.error("[admin] load:", loadError.message);
   }
@@ -130,6 +190,61 @@ export default async function AdminPage() {
                 <StatusButton userId={company.user_id} status="rejected" label="Reject" className="border border-red-300 text-red-800" />
               </CompanyCard>
             ))
+          )}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-xl font-semibold">Messages to review ({reviewItems.size})</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Messages that matched scam patterns or were reported. Flagged messages were still
+          delivered, with a warning to the recipient.
+        </p>
+        <div className="mt-4 space-y-3">
+          {reviewItems.size === 0 ? (
+            <p className="text-sm text-slate-500">Nothing to review.</p>
+          ) : (
+            [...reviewItems.values()].map(({ message, reports: messageReportList }) => {
+              const employerId = message.conversations?.employer_id;
+              const fromEmployer = Boolean(employerId && message.sender_id === employerId);
+              return (
+                <div key={message.id} className="rounded-xl bg-white p-4 shadow-sm">
+                  <p className="text-xs text-slate-500">
+                    {fromEmployer
+                      ? `From employer: ${companyNames.get(employerId!) ?? "Unknown company"}`
+                      : "From a job seeker"}
+                    {" · "}
+                    {new Date(message.created_at).toLocaleString()}
+                  </p>
+                  <p className="mt-2 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-3 text-sm">
+                    {message.body}
+                  </p>
+                  <ul className="mt-2 space-y-0.5 text-xs text-slate-700">
+                    {message.flag_reasons.map((reason) => (
+                      <li key={reason}>⚠ {SCAM_SIGNAL_LABELS[reason as ScamSignal] ?? reason}</li>
+                    ))}
+                    {messageReportList.map((report, index) => (
+                      <li key={index}>
+                        🚩 Reported: {report.reason.replaceAll("_", " ")}
+                        {report.details ? ` — ${report.details}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {fromEmployer && employerId ? (
+                      <StatusButton
+                        userId={employerId}
+                        status="rejected"
+                        label="Reject this employer"
+                        className="bg-red-700 text-white"
+                      />
+                    ) : null}
+                    <ReviewButton messageId={message.id} outcome="confirmed" label="Mark handled" />
+                    <ReviewButton messageId={message.id} outcome="dismissed" label="False alarm" />
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
       </section>
@@ -287,6 +402,24 @@ function StatusButton({
       <input type="hidden" name="userId" value={userId} />
       <input type="hidden" name="status" value={status} />
       <button className={`${button} ${className}`}>{label}</button>
+    </form>
+  );
+}
+
+function ReviewButton({
+  messageId,
+  outcome,
+  label,
+}: {
+  messageId: string;
+  outcome: "confirmed" | "dismissed";
+  label: string;
+}) {
+  return (
+    <form action={reviewMessage}>
+      <input type="hidden" name="messageId" value={messageId} />
+      <input type="hidden" name="outcome" value={outcome} />
+      <button className={`${button} border border-slate-300`}>{label}</button>
     </form>
   );
 }

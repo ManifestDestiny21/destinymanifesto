@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 
 export type UserRole = "employer" | "job_seeker";
 
-export const EMPLOYER_PATHS = ["/employer/dashboard", "/profile", "/jobs/new"] as const;
+export const EMPLOYER_PATHS = ["/employer", "/profile", "/jobs/new"] as const;
 
 export const SEEKER_PATHS = [
   "/dashboard",

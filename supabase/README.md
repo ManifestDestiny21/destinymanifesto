@@ -10,6 +10,7 @@ The schema lives in [`migrations/`](migrations/) as numbered files that run in o
 | `20261122000000_security_hardening` | Server-controlled roles, role-aware RLS, locked AI columns, private resumes bucket |
 | `20261126000000_rate_limits` | Per-user API rate limits |
 | `20261126000100_trust_safety` | Employer approval, hidden listings, job reports, admin flag |
+| `20261209000000_applicants_messaging` | What applicants share with employers, applicant status, employer-initiated messaging, message reports |
 
 Never edit a migration that has already been applied. Add a new file instead
 (`supabase migration new <name>`).

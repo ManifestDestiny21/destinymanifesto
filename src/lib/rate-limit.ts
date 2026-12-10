@@ -14,6 +14,11 @@ export const RATE_LIMITS = {
   "job-applications:write": { limit: 120, windowSeconds: 3600 },
   "job-reports:create": { limit: 20, windowSeconds: 3600 },
   "account:delete": { limit: 5, windowSeconds: 3600 },
+  "applications:status": { limit: 300, windowSeconds: 3600 },
+  "conversations:create": { limit: 30, windowSeconds: 3600 },
+  "conversations:block": { limit: 30, windowSeconds: 3600 },
+  "messages:send": { limit: 60, windowSeconds: 3600 },
+  "messages:report": { limit: 20, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitAction = keyof typeof RATE_LIMITS;

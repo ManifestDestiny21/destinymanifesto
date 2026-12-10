@@ -12,6 +12,8 @@ type Props = {
   initialStatus?: ApplicationStatus | null;
   layout?: "card" | "detail";
   liveJob?: boolean;
+  /** What's on the seeker's profile, so unavailable share options can be disabled. */
+  shareAvailability?: { resume: boolean; phone: boolean; about: boolean };
 };
 
 export function JobActions({
@@ -20,6 +22,7 @@ export function JobActions({
   initialStatus = null,
   layout = "card",
   liveJob = true,
+  shareAvailability,
 }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState<ApplicationStatus | null>(initialStatus);
@@ -27,6 +30,7 @@ export function JobActions({
   const [error, setError] = useState<string | null>(null);
   const [showApplyForm, setShowApplyForm] = useState(false);
   const [note, setNote] = useState("");
+  const [share, setShare] = useState({ resume: false, phone: false, about: false });
   const [message, setMessage] = useState<string | null>(null);
 
   const canPersist = liveJob && isPersistableJobId(jobId);
@@ -69,7 +73,7 @@ export function JobActions({
       const response = await fetch("/api/job-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ job_id: jobId, action: "apply", note: note || null }),
+        body: JSON.stringify({ job_id: jobId, action: "apply", note: note || null, share }),
       });
       const payload = await response.json();
       if (!response.ok) {
@@ -175,6 +179,32 @@ export function JobActions({
                 className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
               />
             </label>
+            <fieldset className="space-y-1 text-xs">
+              <legend className="font-medium text-[#7a7974]">
+                Share with this employer (your name and city are always shared)
+              </legend>
+              {(
+                [
+                  ["resume", "My resume"],
+                  ["phone", "My phone number"],
+                  ["about", "My \"about me\""],
+                ] as const
+              ).map(([key, label]) => {
+                const available = shareAvailability ? shareAvailability[key] : true;
+                return (
+                  <label key={key} className={`flex items-center gap-2 ${available ? "" : "text-[#7a7974]/60"}`}>
+                    <input
+                      type="checkbox"
+                      checked={share[key] && available}
+                      disabled={!available}
+                      onChange={(e) => setShare((prev) => ({ ...prev, [key]: e.target.checked }))}
+                    />
+                    {label}
+                    {available ? null : " (not on your profile)"}
+                  </label>
+                );
+              })}
+            </fieldset>
             <div className="flex gap-2">
               <button
                 type="button"

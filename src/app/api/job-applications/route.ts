@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { buildSharedFields } from "@/lib/applications/share";
 import { requireApiRole } from "@/lib/auth/api";
+import { normalizeOnboardingProfile } from "@/lib/user-profile";
+import { getJobSeekerProfile } from "@/lib/user-profile-server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { serverError } from "@/lib/api-errors";
 import { jobApplicationSchema, parseJsonBody } from "@/lib/validation";
@@ -73,7 +76,7 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  const { job_id: jobId, action, note } = parsed.data;
+  const { job_id: jobId, action, note, share } = parsed.data;
 
   const { data: job, error: jobError } = await supabase
     .from("jobs")
@@ -120,13 +123,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ application: data, status: "saved" as ApplicationStatus });
   }
 
+  // Already applied (or further along): don't overwrite what the employer has
+  // done (interview/offer/closed) or what was originally shared.
+  if (existing && existing.status !== "saved") {
+    return NextResponse.json({
+      application: existing,
+      status: existing.status as ApplicationStatus,
+    });
+  }
+
+  // Snapshot only what the seeker chose to share; employers never read the profile.
+  const profileRow = await getJobSeekerProfile(supabase, user.id).catch(() => null);
+  const shared = buildSharedFields(
+    profileRow ? normalizeOnboardingProfile(profileRow) : null,
+    share
+  );
+
   const payload = {
     user_id: user.id,
     job_id: jobId,
     status: "applied" as const,
     note,
-    applied_at: existing?.applied_at ?? now,
+    applied_at: now,
     updated_at: now,
+    ...shared,
   };
 
   const { data, error } = existing
