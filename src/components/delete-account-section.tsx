@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { clearLocalUserData } from "@/lib/clear-local-data";
 
 export function DeleteAccountSection({ role }: { role: "employer" | "job_seeker" }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -29,7 +31,9 @@ export function DeleteAccountSection({ role }: { role: "employer" | "job_seeker"
         throw new Error(payload.error ?? "Could not delete your account.");
       }
       await clearLocalUserData();
-      window.location.assign("/");
+      // replace (not push) so "Back" can't return to a page of the deleted account.
+      router.replace("/");
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not delete your account.");
       setDeleting(false);

@@ -102,7 +102,49 @@ export const jobApplicationSchema = z.object({
   job_id: z.string().regex(UUID_RE),
   action: z.enum(["save", "apply"]),
   note: optionalText(2_000),
+  share: z
+    .object({
+      resume: z.boolean().optional().default(false),
+      phone: z.boolean().optional().default(false),
+      about: z.boolean().optional().default(false),
+    })
+    .optional()
+    .default({ resume: false, phone: false, about: false }),
 });
+
+export const applicationStatusSchema = z.object({
+  status: z.enum(["applied", "interview", "offer", "closed"]),
+});
+
+export const startConversationSchema = z.object({
+  application_id: z.string().regex(UUID_RE),
+});
+
+export const messageSchema = z.object({
+  body: z.string().trim().min(1).max(4_000),
+});
+
+export const blockConversationSchema = z.object({
+  blocked: z.boolean(),
+});
+
+export const MESSAGE_REPORT_REASONS = [
+  "scam",
+  "asks_for_money",
+  "personal_info",
+  "harassment",
+  "other",
+] as const;
+
+export const messageReportSchema = z.object({
+  message_id: z.string().regex(UUID_RE),
+  reason: z.enum(MESSAGE_REPORT_REASONS),
+  details: optionalText(2_000),
+});
+
+export function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
 
 export const JOB_REPORT_REASONS = [
   "scam",

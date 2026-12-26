@@ -1,43 +1,30 @@
-import Link from "next/link";
+import { ConversationList } from "@/components/conversation-list";
 import { PageHeader } from "@/components/page-header";
-import { Card } from "@/components/ui/card";
-import { recentMessagesForSeeker } from "@/lib/local-content";
 import { requireRole } from "@/lib/auth/guards";
+import { listConversations } from "@/lib/messaging/load";
+
+export const dynamic = "force-dynamic";
 
 export default async function MessagesPage() {
-  await requireRole("job_seeker");
-  const messages = recentMessagesForSeeker();
+  const { supabase, user } = await requireRole("job_seeker");
+  const { conversations, loadFailed } = await listConversations(supabase, user.id, "seeker");
 
   return (
     <div>
       <PageHeader
         title="Messages"
-        subtitle="Employer outreach, coach messages, support, and AI drafts."
+        subtitle="Employers can message you here after you apply to one of their jobs."
       />
-      <Link
-        href="/messages/compose"
-        className="mb-4 inline-block rounded-xl bg-[#01696f] px-4 py-2 text-sm font-semibold text-white"
-      >
-        New message
-      </Link>
-      <div className="space-y-3">
-        {messages.map((m) => (
-          <Link key={m.id} href="/messages/compose">
-            <Card className={m.unread ? "border-[#01696f]/30" : ""}>
-              <div className="flex justify-between gap-2">
-                <span className="text-xs font-medium uppercase text-[#7a7974]">{m.type}</span>
-                {m.unread ? (
-                  <span className="h-2 w-2 rounded-full bg-[#01696f]" aria-label="Unread" />
-                ) : null}
-              </div>
-              <p className="font-semibold">{m.from}</p>
-              <p className="text-sm font-medium">{m.subject}</p>
-              <p className="mt-1 line-clamp-2 text-sm text-[#7a7974]">{m.preview}</p>
-              <p className="mt-1 text-xs text-[#7a7974]">{m.date}</p>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {loadFailed ? (
+        <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          We couldn&apos;t load your messages right now. Please try again in a minute.
+        </p>
+      ) : null}
+      <ConversationList
+        conversations={conversations}
+        hrefBase="/messages"
+        emptyText="No messages yet. When an employer reaches out about a job you applied to, it will show up here."
+      />
     </div>
   );
 }
