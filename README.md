@@ -42,7 +42,10 @@ account an admin (instructions in `supabase/README.md`) to use `/admin`.
 In Supabase dashboard:
 - Enable Email provider
 - Add redirect URL for local development:
-  - `http://localhost:3000/auth/callback`
+  - `http://localhost:3000/auth/callback**`
+- Add the same for your live site, or email confirmation and password reset links won't work:
+  - `https://your-domain/auth/callback**`
+- Turn on "Secure password change" and leaked password protection
 
 ## 5) Run locally
 

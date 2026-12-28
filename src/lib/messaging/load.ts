@@ -83,7 +83,8 @@ export async function loadThread(
       .from("messages")
       .select("id, conversation_id, sender_id, body, flagged, flag_reasons, created_at")
       .eq("conversation_id", conversation.id)
-      .order("created_at", { ascending: true })
+      // Newest first, so a very long conversation drops its oldest messages, not its latest.
+      .order("created_at", { ascending: false })
       .limit(MAX_MESSAGES),
     jobTitles(supabase, [conversation.job_id]),
     counterpartNames(supabase, [conversation], side),
@@ -100,7 +101,7 @@ export async function loadThread(
 
   return {
     conversation,
-    messages: (messages ?? []) as MessageRow[],
+    messages: ((messages ?? []) as MessageRow[]).reverse(),
     jobTitle: titles.get(conversation.job_id) ?? "A job",
     counterpart: counterparts.get(conversation.id) ?? (side === "employer" ? "Applicant" : "Employer"),
   };

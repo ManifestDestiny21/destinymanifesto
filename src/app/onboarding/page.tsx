@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OnboardingFlow } from "@/components/onboarding-flow";
+import { PendingSignup } from "@/components/pending-signup";
 import { requireRole } from "@/lib/auth/guards";
 import { bootstrapJobSeekerProfile } from "@/lib/user-profile-server";
 import { normalizeOnboardingProfile } from "@/lib/user-profile";
@@ -36,5 +37,10 @@ export default async function OnboardingPage() {
     return <OnboardingSetupError />;
   }
 
-  return <OnboardingFlow profile={normalizeOnboardingProfile(profile)} />;
+  return (
+    <>
+      {!profile.first_name ? <PendingSignup userId={user.id} /> : null}
+      <OnboardingFlow profile={normalizeOnboardingProfile(profile)} />
+    </>
+  );
 }

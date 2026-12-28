@@ -4,8 +4,12 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
+import { CheckEmail } from "@/components/check-email";
 import { FormSection } from "@/components/form-section";
 import { BrandLogo } from "@/components/brand-logo";
+import { authCallbackUrl } from "@/lib/auth/email-links";
+import { savePendingSignup } from "@/lib/pending-signup";
+import { resumeFileProblem, uploadResume } from "@/lib/resume-upload";
 
 const HEARD_ABOUT_OPTIONS = [
   "Search engine",
@@ -18,13 +22,6 @@ const HEARD_ABOUT_OPTIONS = [
 
 const CONTACT_CONSENT_TEXT =
   "By submitting the form with this box checked, you confirm that you are the primary user and subscriber to the telephone number provided, and you agree to receive calls (including using artificial or prerecorded voice), texts, and WhatsApp messages from Destiny Manifesto and employers who use Destiny Manifesto at the telephone number provided above.";
-
-const MAX_RESUME_BYTES = 5 * 1024 * 1024;
-const RESUME_TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
 
 const inputClass =
   "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#1570ef] focus:outline-none focus:ring-1 focus:ring-[#1570ef]";
@@ -57,32 +54,7 @@ export function UserAccountForm() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  async function uploadResume(userId: string): Promise<string | null> {
-    if (!resumeFile) return null;
-
-    const ext = resumeFile.name.split(".").pop()?.toLowerCase() ?? "";
-    const contentType = RESUME_TYPES[ext];
-    if (!contentType || resumeFile.size > MAX_RESUME_BYTES) {
-      console.warn("Resume upload skipped: unsupported type or too large.");
-      return null;
-    }
-
-    // Stored in a private bucket under the user's own folder. We save the storage
-    // path (not a public URL); read access goes through short-lived signed URLs.
-    const path = `${userId}/resume.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("resumes")
-      .upload(path, resumeFile, { upsert: true, contentType });
-
-    if (uploadError) {
-      console.warn("Resume upload skipped:", uploadError.message);
-      return null;
-    }
-
-    return path;
-  }
+  const [checkEmail, setCheckEmail] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -113,6 +85,12 @@ export function UserAccountForm() {
       return;
     }
 
+    const resumeProblem = resumeFile ? resumeFileProblem(resumeFile) : null;
+    if (resumeProblem) {
+      setError(resumeProblem);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -125,6 +103,7 @@ export function UserAccountForm() {
             first_name: firstName,
             last_name: lastName,
           },
+          emailRedirectTo: authCallbackUrl(window.location.origin, "/onboarding"),
         },
       });
 
@@ -134,37 +113,38 @@ export function UserAccountForm() {
       }
 
       const userId = authData.user?.id;
-      if (!userId) {
-        setError("Account created but session is pending. Check your email to verify, then sign in.");
-        router.push("/login?role=job-seeker");
+      const details = {
+        first_name: firstName,
+        last_name: lastName,
+        about: about || null,
+        date_of_birth: dateOfBirth || null,
+        phone: phone || null,
+        phone_visible_to_employers: phoneVisible,
+        contact_consent: contactConsent,
+        street_address: streetAddress || null,
+        city: city || null,
+        county: county || null,
+        state: state || null,
+        zip_code: zipCode || null,
+        heard_about_us: heardAboutUs || null,
+      };
+
+      if (!userId || !authData.session) {
+        // Email confirmation is on. Save the details once they come back signed in.
+        if (userId) savePendingSignup(userId, details);
+        setCheckEmail(true);
         return;
       }
 
-      let resumePath: string | null = null;
-      if (resumeFile) {
-        resumePath = await uploadResume(userId);
-      }
+      // A failed upload shouldn't lose the account; they can add it in Settings.
+      const resumePath = resumeFile
+        ? await uploadResume(supabase, userId, resumeFile).catch(() => null)
+        : null;
 
       const profileRes = await fetch("/api/user-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          first_name: firstName,
-          last_name: lastName,
-          about: about || null,
-          email,
-          date_of_birth: dateOfBirth || null,
-          phone: phone || null,
-          phone_visible_to_employers: phoneVisible,
-          contact_consent: contactConsent,
-          street_address: streetAddress || null,
-          city: city || null,
-          county: county || null,
-          state: state || null,
-          zip_code: zipCode || null,
-          resume_url: resumePath,
-          heard_about_us: heardAboutUs || null,
-        }),
+        body: JSON.stringify({ ...details, resume_url: resumePath }),
       });
 
       if (!profileRes.ok) {
@@ -182,6 +162,17 @@ export function UserAccountForm() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (checkEmail) {
+    return (
+      <CheckEmail email={email} next="/onboarding">
+        <p className="text-sm text-slate-600">
+          Open the link on this device and browser to keep the details you just entered.
+          {resumeFile ? " You can add your resume in Settings once you're signed in." : ""}
+        </p>
+      </CheckEmail>
+    );
   }
 
   return (

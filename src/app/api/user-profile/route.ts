@@ -108,6 +108,10 @@ export async function PATCH(request: Request) {
   if ("error" in parsed) return parsed.error;
   const body = { ...parsed.data, profile_data: parsed.data.profile_data as OnboardingProfileData | null | undefined };
 
+  if (body.resume_url && !isOwnResumePath(body.resume_url, user.id)) {
+    return NextResponse.json({ error: "Invalid resume" }, { status: 400 });
+  }
+
   let existingRow = await getJobSeekerProfile(supabase, user.id);
 
   if (!existingRow) {

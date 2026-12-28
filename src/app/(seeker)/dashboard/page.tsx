@@ -2,10 +2,9 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { JobCard } from "@/components/job-card";
 import { Card } from "@/components/ui/card";
-import { nextJobFair } from "@/lib/events";
 import { fetchLiveJobs } from "@/lib/jobs/fetch-jobs";
-import { nextStepsForSeeker, recentMessagesForSeeker } from "@/lib/local-content";
-import { DEMO_USER } from "@/lib/mock-data";
+import { nextStepsForSeeker } from "@/lib/local-content";
+import { listConversations } from "@/lib/messaging/load";
 import { requireRole } from "@/lib/auth/guards";
 import { getJobSeekerProfile } from "@/lib/user-profile-server";
 import { calculateProfileCompletion, displayName, normalizeOnboardingProfile, resolveSeekerLocation } from "@/lib/user-profile";
@@ -35,12 +34,12 @@ export default async function SeekerDashboardPage() {
     user.id,
     topJobs.map((job) => job.id)
   );
-  const fair = nextJobFair(seekerLocation);
   const nextSteps = nextStepsForSeeker(seekerLocation, {
     completion,
     topJobTitle: topJobs[0]?.title,
   });
-  const recentMessages = recentMessagesForSeeker();
+  const { conversations, loadFailed: messagesFailed } = await listConversations(supabase, user.id, "seeker");
+  const latest = conversations[0];
 
   return (
     <div>
@@ -68,7 +67,7 @@ export default async function SeekerDashboardPage() {
           </p>
         ) : (
           <p className="mt-2 text-xs text-[#7a7974]">
-            Launch offer: Free access for the first 3 months · {DEMO_USER.trialDaysLeft} days left
+            Launch offer: Free access for the first 3 months
           </p>
         )}
       </Card>
@@ -134,23 +133,21 @@ export default async function SeekerDashboardPage() {
       </section>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
-          <h3 className="font-semibold">Upcoming job fair</h3>
+          <h3 className="font-semibold">Job fairs</h3>
           <p className="mt-1 text-sm text-[#7a7974]">
-            {fair
-              ? `${fair.title} — ${fair.shortDate}`
-              : `No upcoming fairs listed near ${seekerLocation.city} yet`}
+            Find hiring events near {seekerLocation.city}
           </p>
           <Link href="/job-fairs" className="mt-2 inline-block text-sm font-medium text-[#01696f]">
-            {fair ? "View details →" : "Check job fairs →"}
+            Where to look →
           </Link>
         </Card>
         <Card>
-          <h3 className="font-semibold">Coaching check-in</h3>
+          <h3 className="font-semibold">Weekly plan</h3>
           <p className="mt-1 text-sm text-[#7a7974]">
-            Weekly goals for your plan near {seekerLocation.city}
+            Pick one goal and break it into small steps
           </p>
           <Link href="/coach" className="mt-2 inline-block text-sm font-medium text-[#01696f]">
-            Open coach →
+            Make a plan →
           </Link>
         </Card>
         <Card>
@@ -164,7 +161,13 @@ export default async function SeekerDashboardPage() {
         </Card>
         <Card>
           <h3 className="font-semibold">Recent messages</h3>
-          <p className="mt-1 text-sm text-[#7a7974]">{recentMessages[0]?.preview ?? "No messages yet"}</p>
+          <p className="mt-1 text-sm text-[#7a7974]">
+            {messagesFailed
+              ? "Messages couldn't be loaded right now."
+              : latest
+                ? `${latest.unread ? "New message from" : "Conversation with"} ${latest.counterpart}`
+                : "No messages yet"}
+          </p>
           <Link href="/messages" className="mt-2 inline-block text-sm font-medium text-[#01696f]">
             Open inbox →
           </Link>

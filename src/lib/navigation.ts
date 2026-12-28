@@ -1,7 +1,7 @@
 export const MOBILE_TABS = [
   { href: "/dashboard", label: "Home", icon: "home" },
   { href: "/jobs", label: "Jobs", icon: "briefcase" },
-  { href: "/coach", label: "AI Coach", icon: "sparkles" },
+  { href: "/coach", label: "Plan", icon: "sparkles" },
   { href: "/resources", label: "Resources", icon: "library" },
   { href: "/messages", label: "Messages", icon: "mail" },
 ] as const;
@@ -21,7 +21,7 @@ export const SIDEBAR_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: "Career tools",
     items: [
-      { href: "/coach", label: "AI Coach" },
+      { href: "/coach", label: "Weekly Plan" },
       { href: "/resume", label: "Resume Help" },
       { href: "/cover-letters", label: "Cover Letters" },
       { href: "/interview", label: "Interview Practice" },
@@ -35,7 +35,7 @@ export const SIDEBAR_SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/housing", label: "Housing" },
       { href: "/transportation", label: "Transportation" },
       { href: "/incentives", label: "Local Incentives" },
-      { href: "/meetings", label: "AI Meetings" },
+      { href: "/meetings", label: "Meetings" },
       { href: "/law-library", label: "Law Library" },
     ],
   },

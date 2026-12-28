@@ -1,29 +1,30 @@
 import { PageHeader } from "@/components/page-header";
-import { AiToolForm } from "@/components/ai-tool-form";
-import { Disclaimer } from "@/components/ui/disclaimer";
+import { TemplateTool } from "@/components/template-tool";
+import { Card } from "@/components/ui/card";
 
 export default function ResumePage() {
   return (
     <div>
       <PageHeader
-        title="Resume bullet generator"
-        subtitle="Turn your real experience into strong, truthful bullets."
+        title="Resume bullets"
+        subtitle="Turn your own notes into a clean bullet list."
       />
-      <Disclaimer className="mb-4">
-        Only include experience and skills that are accurate. You are responsible for what you
-        submit to employers.
-      </Disclaimer>
-      <AiToolForm
-        title="Generate resume bullets"
-        description="Describe a role, task, or skill in your own words."
-        placeholder="e.g. Sorted packages in a warehouse, met daily quotas, helped train new hires"
-        generateLabel="Generate bullets"
-        sampleOutput={`AI-generated resume bullets (review before use):
-
-• Sorted and staged outbound shipments in a fast-paced warehouse, meeting daily productivity targets
-• Supported onboarding for 2 new team members on safety and packing procedures
-• Maintained accurate inventory counts using handheld scanners`}
+      <TemplateTool
+        kind="resume"
+        title="What did you do in this job or program?"
+        description="Write one thing per line. We only tidy up what you write and never add anything."
+        placeholder={"sorted and loaded packages\nchecked orders before they shipped\ntrained new hires"}
+        buttonLabel="Make bullets"
+        tip="Where it's true, add a number, such as how many people, orders or hours."
       />
+      <Card className="mt-4">
+        <h2 className="font-semibold">Writing strong bullets</h2>
+        <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-[#7a7974]">
+          <li>Start with an action word: loaded, cooked, repaired, cleaned, trained.</li>
+          <li>Work you did inside, in a program, or as a volunteer counts.</li>
+          <li>Only include what you could explain in an interview.</li>
+        </ul>
+      </Card>
     </div>
   );
 }

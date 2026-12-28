@@ -17,6 +17,7 @@ export function CompanyProfileForm({ profile, redirectToNewJobAfterSave = false 
   const [description, setDescription] = useState(profile?.description ?? "");
   const [felonFriendly, setFelonFriendly] = useState(profile?.felon_friendly ?? false);
   const [saving, setSaving] = useState(false);
+  const isApproved = profile?.approval_status === "approved";
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -107,6 +108,13 @@ export function CompanyProfileForm({ profile, redirectToNewJobAfterSave = false 
         />
         This company is felon-friendly
       </label>
+
+      {isApproved ? (
+        <p className="text-sm text-slate-600">
+          Changing your company name or website sends your account back for review. Your jobs are
+          hidden from job seekers until it&apos;s approved again.
+        </p>
+      ) : null}
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {success ? <p className="text-sm text-green-700">{success}</p> : null}

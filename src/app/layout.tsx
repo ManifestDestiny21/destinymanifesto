@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Destiny Manifesto",
-  description: "Manifest your destiny — jobs, housing, benefits, and coaching for reentry.",
+  description: "Manifest your destiny — jobs, housing, and benefits help for reentry.",
   applicationName: "Destiny Manifesto",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

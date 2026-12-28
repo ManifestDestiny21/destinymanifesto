@@ -38,7 +38,7 @@ export async function setEmployerStatus(formData: FormData) {
 
   const { error } = await admin
     .from("company_profiles")
-    .update({ approval_status: status, reviewed_at: new Date().toISOString() })
+    .update({ approval_status: status, reviewed_at: new Date().toISOString(), review_note: null })
     .eq("user_id", userId);
   fail("update employer", error);
 
@@ -102,6 +102,20 @@ export async function reviewMessage(formData: FormData) {
     .eq("message_id", messageId)
     .eq("status", "open");
   fail("review message reports", reportError);
+
+  revalidatePath("/admin");
+}
+
+/** Close out a report whose job, message or account has since been deleted. */
+export async function reviewEvidence(formData: FormData) {
+  const admin = await adminClientForCaller();
+  const evidenceId = uuid.parse(formData.get("evidenceId"));
+
+  const { error } = await admin
+    .from("moderation_evidence")
+    .update({ reviewed_at: new Date().toISOString() })
+    .eq("id", evidenceId);
+  fail("review evidence", error);
 
   revalidatePath("/admin");
 }

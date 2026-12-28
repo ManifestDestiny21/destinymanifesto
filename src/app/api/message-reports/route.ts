@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
 import { serverError } from "@/lib/api-errors";
+import { requireApiUser } from "@/lib/auth/api";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
 import { messageReportSchema, parseJsonBody } from "@/lib/validation";
 
 /** Report a message you received. RLS ensures you're in the conversation and didn't send it. */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiUser();
+  if ("error" in auth) return auth.error;
+  const { supabase, user } = auth;
 
   const limited = await enforceRateLimit(supabase, "messages:report");
   if (limited) return limited;

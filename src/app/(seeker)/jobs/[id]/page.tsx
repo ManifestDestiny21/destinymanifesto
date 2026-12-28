@@ -116,13 +116,10 @@ export default async function JobDetailPage({
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <Button href="/cover-letters" variant="secondary">
-          Generate cover letter
+          Write a cover letter
         </Button>
         <Button href="/resume" variant="secondary">
-          Generate resume bullets
-        </Button>
-        <Button href="/messages/compose" variant="secondary">
-          Employer outreach message
+          Work on resume bullets
         </Button>
         <Button href="/interview" variant="secondary">
           Practice interview

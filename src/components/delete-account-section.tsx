@@ -45,6 +45,7 @@ export function DeleteAccountSection({ role }: { role: "employer" | "job_seeker"
       <h2 className="text-base font-semibold text-red-900">Delete my account</h2>
       <p className="mt-1 text-sm text-slate-600">
         This permanently deletes your account and {removes}. It can&apos;t be undone.
+        We keep a copy of any listing or message that was reported or flagged for safety.
       </p>
       {!open ? (
         <button

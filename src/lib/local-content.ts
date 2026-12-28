@@ -1,10 +1,8 @@
-import { daysFromToday, formatMeetingWhen, isUpcoming, toLocalIso } from "@/lib/dates";
-import { HOUSING, JOBS, LAW_ARTICLES, MEETINGS, MESSAGES, RESOURCES } from "@/lib/mock-data";
-import type { HousingOption, Job, LawArticle, Meeting, Message, Resource } from "@/lib/types";
+import { JOBS, LAW_ARTICLES, RESOURCES } from "@/lib/mock-data";
+import type { Job, LawArticle, Resource } from "@/lib/types";
 import {
   filterLocalThenStatewide,
   locationMatchesMarket,
-  locationMatchesStatewide,
   type SeekerLocation,
 } from "@/lib/user-profile";
 
@@ -30,7 +28,7 @@ export function agencyLinksFor(state: string): StateAgencyLinks {
     case "KY":
       return {
         snapName: "CHFS / kynect SNAP",
-        snapLink: "https://www.chfs.ky.gov/agencies/dcbs/dfs/Pages/food.aspx",
+        snapLink: "https://kynect.ky.gov/benefits",
         snapContact: "kynect or local DCBS office",
         snapBlurb:
           "Kentucky CHFS / kynect handles SNAP applications. An interview may be required after you apply.",
@@ -52,7 +50,7 @@ export function agencyLinksFor(state: string): StateAgencyLinks {
       const code = state.toUpperCase() || "your state";
       return {
         snapName: "SNAP / human services",
-        snapLink: "https://www.fns.usda.gov/snap/state-directory",
+        snapLink: "https://www.fna.usda.gov/snap/state-directory",
         snapContact: "Your state human services office",
         snapBlurb: `Check your ${code} human services agency for SNAP applications. An interview may be required after you apply.`,
         workforceLink:
@@ -78,138 +76,92 @@ function localizeJobs(seeker: SeekerLocation): Job[] {
   }));
 }
 
-function localizeResources(seeker: SeekerLocation): Resource[] {
-  const statewide = RESOURCES.filter((r) => locationMatchesStatewide(r.location, seeker));
+const HOTLINE_211: Resource = {
+  id: "national-211",
+  name: "211 — local help line",
+  category: "Housing",
+  location: "Nationwide",
+  eligibility: "Anyone",
+  contact: "Call 211",
+  link: "https://www.211.org",
+  summary: "Free referrals to shelter, housing, food and other local services.",
+};
+
+/** Official statewide starting points for any state. Nothing here is specific to a city. */
+function stateResources(seeker: SeekerLocation): Resource[] {
   const agencies = agencyLinksFor(seeker.state);
-  const localTemplates: Resource[] = [
+  return [
     {
-      id: `local-snap-${normalizeId(seeker.city)}`,
-      name: `${seeker.city} ${agencies.snapName}`,
+      id: "state-snap",
+      name: agencies.snapName,
       category: "SNAP Benefits",
-      location: cityStateLabel(seeker),
-      distance: "2.0 mi",
+      location: `${seeker.state} (statewide)`,
       eligibility: "Income and household size based",
       contact: agencies.snapContact,
       link: agencies.snapLink,
-      aiSummary: `AI-generated: Apply for SNAP and check case info for households in ${seeker.city}, ${seeker.state}.`,
+      summary: "Where to apply for SNAP food benefits in your state.",
     },
     {
-      id: `local-housing-${normalizeId(seeker.city)}`,
-      name: `${seeker.city} reentry & housing navigation`,
-      category: "Housing",
-      location: cityStateLabel(seeker),
-      distance: "3.1 mi",
-      eligibility: "Returning citizens; program policies apply",
-      contact: "Intake / 211 referral",
-      link: "https://www.211.org",
-      aiSummary: `AI-generated: Local shelter, transitional housing, and rental help pathways near ${seeker.city}.`,
-    },
-    {
-      id: `local-transit-${normalizeId(seeker.city)}`,
-      name: `${seeker.city} job access transportation`,
-      category: "Transportation",
-      location: cityStateLabel(seeker),
-      distance: "1.5 mi",
-      eligibility: "Active job search or training participants",
-      contact: "Workforce / transit desk",
-      link: agencies.workforceLink,
-      aiSummary: `AI-generated: Local transit and rideshare options for interviews and work near ${seeker.city}.`,
-    },
-    {
-      id: `local-workforce-${normalizeId(seeker.city)}`,
-      name: `${agencies.workforceName} — ${seeker.city}`,
+      id: "state-workforce",
+      name: agencies.workforceName,
       category: "Local Incentives",
-      location: cityStateLabel(seeker),
-      distance: "2.5 mi",
-      eligibility: "Job seekers; ask about reentry / fair-chance services",
-      contact: "Workforce front desk",
+      location: `${seeker.state} (statewide)`,
+      eligibility: "Job seekers; ask about reentry services",
+      contact: "Find a center near you",
       link: agencies.workforceLink,
-      aiSummary: `AI-generated: Resume help, job leads, and training referrals near ${seeker.city}.`,
+      summary: "Free job search help, training referrals and hiring events.",
     },
   ];
-
-  return [...localTemplates, ...statewide];
 }
 
-function localizeHousing(seeker: SeekerLocation): HousingOption[] {
+export type HelpLink = { title: string; detail: string; link: string; linkLabel: string };
+
+/** Official places to find housing. We don't list individual homes: we can't verify them. */
+export function housingHelpForSeeker(seeker: SeekerLocation): HelpLink[] {
+  const listed = RESOURCES.filter(
+    (r) => r.category === "Housing" && locationMatchesMarket(r.location, seeker)
+  ).map((r) => ({ title: r.name, detail: r.summary, link: r.link, linkLabel: "Visit website" }));
+
   return [
     {
-      id: `local-h1-${normalizeId(seeker.city)}`,
-      name: `${seeker.city} transitional housing path`,
-      type: "Transitional housing",
-      cost: "Sliding scale",
-      distance: "3.4 mi",
-      location: cityStateLabel(seeker),
-      acceptsFelony: true,
-      transitAccess: true,
-      waitlistOpen: true,
+      title: "Call 211",
+      detail: `Free and confidential. Ask about shelter, transitional and reentry housing near ${seeker.city}, and which programs accept people with a record.`,
+      link: "https://www.211.org",
+      linkLabel: "Open 211.org",
     },
     {
-      id: `local-h2-${normalizeId(seeker.city)}`,
-      name: `${seeker.city} sober living`,
-      type: "Sober living",
-      cost: "$550–$700/mo",
-      distance: "5.0 mi",
-      location: cityStateLabel(seeker),
-      acceptsFelony: true,
-      transitAccess: false,
-      waitlistOpen: true,
+      title: "HUD: Find Shelter",
+      detail: "Search the U.S. housing department's directory for shelter and housing help by location.",
+      link: "https://www.hud.gov/findshelter",
+      linkLabel: "Search HUD",
     },
     {
-      id: `local-h3-${normalizeId(seeker.city)}`,
-      name: `${seeker.city} emergency shelter / 211`,
-      type: "Shelter",
-      cost: "Free (short-term)",
-      distance: "2.2 mi",
-      location: cityStateLabel(seeker),
-      transitAccess: true,
-      waitlistOpen: true,
+      title: "Sober living and treatment",
+      detail: "FindTreatment.gov is the federal directory of treatment providers, who can refer you to recovery housing.",
+      link: "https://findtreatment.gov",
+      linkLabel: "Search providers",
     },
+    ...listed,
   ];
 }
 
-/** Assign rolling future dates so meetings never stay stuck in the past. */
-function withRollingSchedule(meeting: Meeting, index: number, now = new Date()): Meeting {
-  const offsetDays = 7 + index * 7;
-  const hour = meeting.online ? 14 : 10;
-  const day = daysFromToday(offsetDays, now);
-  return {
-    ...meeting,
-    startsAt: toLocalIso(day, hour),
-    date: formatMeetingWhen(day, hour),
-  };
-}
-
-function localizeMeetings(seeker: SeekerLocation, now = new Date()): Meeting[] {
+/** Official places to find job fairs and workshops. We don't list events: we can't verify them. */
+export function eventHelpForSeeker(seeker: SeekerLocation): HelpLink[] {
   const agencies = agencyLinksFor(seeker.state);
-  const templates: Meeting[] = [
+  return [
     {
-      id: `local-e1-${normalizeId(seeker.city)}`,
-      title: `${seeker.city} Reentry Career Workshop`,
-      type: "Career workshop",
-      date: "Upcoming",
-      location: `${agencies.workforceName} — ${seeker.city}`,
-      distance: "2.1 mi",
-      online: false,
+      title: agencies.workforceName,
+      detail: `Runs hiring events and free workshops. Ask for upcoming dates near ${seeker.city} and which employers are open to people with a record.`,
+      link: agencies.workforceLink,
+      linkLabel: "Find a center",
     },
     {
-      id: `local-e2-${normalizeId(seeker.city)}`,
-      title: "Benefits & SNAP Info Session",
-      type: "Benefits workshop",
-      date: "Upcoming",
-      location: "Online",
-      distance: "—",
-      online: true,
+      title: "Call 211",
+      detail: `Ask about reentry programs, support groups and legal clinics near ${seeker.city}.`,
+      link: "https://www.211.org",
+      linkLabel: "Open 211.org",
     },
   ];
-  return templates.map((m, i) => withRollingSchedule(m, i, now));
-}
-
-function onlyUpcoming(meetings: Meeting[], now = new Date()): Meeting[] {
-  return meetings
-    .map((m, i) => (m.startsAt ? m : withRollingSchedule(m, i, now)))
-    .filter((m) => !m.startsAt || isUpcoming(m.startsAt, now))
-    .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
 }
 
 export function jobsForSeeker(seeker: SeekerLocation): Job[] {
@@ -220,35 +172,16 @@ export function jobsForSeeker(seeker: SeekerLocation): Job[] {
 
 export function resourcesForSeeker(seeker: SeekerLocation): Resource[] {
   const matched = filterLocalThenStatewide(RESOURCES, seeker);
-  const hasCityMatch = matched.some((item) => locationMatchesMarket(item.location, seeker));
-  if (hasCityMatch) return matched;
-  return localizeResources(seeker);
+  const categories = new Set(matched.map((r) => r.category));
+  return [
+    ...matched,
+    ...stateResources(seeker).filter((r) => !categories.has(r.category)),
+    HOTLINE_211,
+  ];
 }
 
 export function snapResourcesForSeeker(seeker: SeekerLocation): Resource[] {
   return resourcesForSeeker(seeker).filter((r) => r.category === "SNAP Benefits");
-}
-
-export function housingForSeeker(seeker: SeekerLocation): HousingOption[] {
-  const withLocation = HOUSING.filter((h) => h.location);
-  const local = withLocation.filter((h) => locationMatchesMarket(h.location!, seeker));
-  if (local.length > 0) return local;
-  return localizeHousing(seeker);
-}
-
-export function meetingsForSeeker(seeker: SeekerLocation, now = new Date()): Meeting[] {
-  const local = MEETINGS.filter((m) => locationMatchesMarket(m.location, seeker));
-  if (local.length > 0) {
-    const online = MEETINGS.filter(
-      (m) =>
-        (m.online || locationMatchesStatewide(m.location, seeker)) &&
-        !locationMatchesMarket(m.location, seeker)
-    );
-    // Online workshops are shared; keep only one SNAP/benefits online session.
-    const combined = [...local, ...online.filter((m) => m.online)];
-    return onlyUpcoming(combined, now);
-  }
-  return localizeMeetings(seeker, now);
 }
 
 /** Law articles for the seeker's state plus national (US) pieces — never another state's law. */
@@ -297,23 +230,8 @@ export function nextStepsForSeeker(
     steps.push(`Browse fair-chance jobs near ${seeker.city}, ${seeker.state}`);
   }
   steps.push(`Gather SNAP documents for ${seeker.state} benefits screening`);
-  steps.push(`Check upcoming workshops and job fairs near ${seeker.city}`);
+  steps.push(`Ask your workforce center about hiring events near ${seeker.city}`);
   return steps;
-}
-
-/** Message previews with relative dates so the inbox never looks stuck in May. */
-export function recentMessagesForSeeker(now = new Date()): Message[] {
-  return MESSAGES.map((message, index) => ({
-    ...message,
-    date: relativeDayLabel(index, now),
-  }));
-}
-
-function relativeDayLabel(daysAgo: number, now: Date): string {
-  if (daysAgo <= 0) return "Today";
-  if (daysAgo === 1) return "Yesterday";
-  const d = daysFromToday(-daysAgo, now);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 /** Location-aware incentive blurbs for any city/state. */
@@ -401,31 +319,20 @@ export function transportationForSeeker(
     detail: `Local transit and reduced-fare options near ${city}, ${seeker.state}`,
   };
 
+  // Things to ask about, not services we know exist nearby.
   return [
     primary,
     {
-      title: "Workforce transportation",
-      detail: `Job search shuttle and career center enrollment near ${city}`,
+      title: "Ask about ride help",
+      detail: "Workforce centers sometimes help with bus passes, gas or rides to interviews. Ask what is available.",
     },
     {
-      title: "Rideshare vouchers",
-      detail: "Interview trip vouchers (limited availability — ask workforce staff)",
-    },
-    {
-      title: "Bike programs",
-      detail: `Refurbished bikes for work commute in the ${city} area`,
+      title: "Call 211",
+      detail: `Ask about transportation help near ${city}, such as car repair or bike programs.`,
     },
     {
       title: "License reinstatement",
-      detail: `Fee waivers and payment plans in ${seeker.state} — see Law Library`,
-    },
-    {
-      title: "Car repair assistance",
-      detail: `Nonprofit partner programs by ZIP near ${seeker.zip || city}`,
-    },
-    {
-      title: "Gas card programs",
-      detail: "Training or verified employment required",
+      detail: `Ask the ${seeker.state} licensing agency or legal aid about fees and payment plans. See the Law Library.`,
     },
   ];
 }

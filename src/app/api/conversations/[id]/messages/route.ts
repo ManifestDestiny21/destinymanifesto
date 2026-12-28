@@ -1,12 +1,13 @@
 import type { User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { serverError } from "@/lib/api-errors";
+import { requireApiUser } from "@/lib/auth/api";
 import { getUserRole } from "@/lib/auth/roles";
 import { detectScamSignals } from "@/lib/messaging/scam-signals";
 import { getConversationForParticipant, isApprovedEmployer, isJobHidden } from "@/lib/messaging/server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/supabase/server";
 import { isUuid, messageSchema, parseJsonBody } from "@/lib/validation";
 
 /** Send a message in a conversation the caller is part of. */
@@ -16,13 +17,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiUser();
+  if ("error" in auth) return auth.error;
+  const { supabase, user } = auth;
 
   const limited = await enforceRateLimit(supabase, "messages:send");
   if (limited) return limited;

@@ -12,9 +12,9 @@ const CATEGORIES = [
   { name: "Housing", href: "/housing" },
   { name: "Transportation", href: "/transportation" },
   { name: "Local Incentives", href: "/incentives" },
-  { name: "AI Meetings", href: "/meetings" },
+  { name: "Meetings", href: "/meetings" },
   { name: "Law Library", href: "/law-library" },
-  { name: "Coaching", href: "/coach" },
+  { name: "Weekly Plan", href: "/coach" },
   { name: "Job Fairs", href: "/job-fairs" },
   { name: "Book", href: "/book" },
 ];

@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CheckEmail, ResendConfirmation } from "@/components/check-email";
+import { authCallbackUrl } from "@/lib/auth/email-links";
 import {
   getHomePath,
   getUserRole,
@@ -32,6 +35,9 @@ export function AuthForm({ mode, role = "employer" }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
+
   const accountRole = expectedRole(role);
   const isJobSeeker = accountRole === "job_seeker";
   const title =
@@ -48,6 +54,7 @@ export function AuthForm({ mode, role = "employer" }: Props) {
     event.preventDefault();
     setLoading(true);
     setError(null);
+    setUnconfirmed(false);
 
     try {
       const result =
@@ -58,11 +65,13 @@ export function AuthForm({ mode, role = "employer" }: Props) {
               password,
               options: {
                 data: { role: accountRole },
+                emailRedirectTo: authCallbackUrl(window.location.origin, postSignupPath),
               },
             });
 
       if (result.error) {
         setError(result.error.message);
+        setUnconfirmed(result.error.code === "email_not_confirmed");
         return;
       }
 
@@ -77,6 +86,10 @@ export function AuthForm({ mode, role = "employer" }: Props) {
         }
 
         router.push(actualRole ? getHomePath(actualRole) : getHomePath(accountRole));
+      } else if (!result.data.session) {
+        // Email confirmation is on: there is no session until they open the link.
+        setCheckEmail(true);
+        return;
       } else {
         router.push(postSignupPath);
       }
@@ -88,6 +101,10 @@ export function AuthForm({ mode, role = "employer" }: Props) {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (checkEmail) {
+    return <CheckEmail email={email} next={postSignupPath} />;
   }
 
   return (
@@ -120,6 +137,7 @@ export function AuthForm({ mode, role = "employer" }: Props) {
         </div>
 
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {unconfirmed ? <ResendConfirmation email={email} next={postSignupPath} /> : null}
 
         <button
           type="submit"
@@ -129,6 +147,13 @@ export function AuthForm({ mode, role = "employer" }: Props) {
           {loading ? "Please wait..." : mode === "login" ? "Log in" : "Create account"}
         </button>
       </form>
+      {mode === "login" ? (
+        <p className="mt-4 text-center text-sm">
+          <Link href="/forgot-password" className="text-[#1570ef] hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

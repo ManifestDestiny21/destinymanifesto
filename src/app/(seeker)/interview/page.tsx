@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import { AiBadge } from "@/components/ui/ai-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -20,14 +19,13 @@ export default function InterviewPage() {
     <div>
       <PageHeader
         title="Interview practice"
-        subtitle="Practice questions with AI-generated prompts — answer out loud or in writing."
+        subtitle="Common interview questions — answer out loud or in writing."
       />
       <Card>
         <div className="flex items-center justify-between">
           <span className="text-xs text-[#7a7974]">
             Question {index + 1} of {QUESTIONS.length}
           </span>
-          <AiBadge />
         </div>
         <p className="mt-4 text-lg font-medium leading-relaxed">{QUESTIONS[index]}</p>
         <textarea
