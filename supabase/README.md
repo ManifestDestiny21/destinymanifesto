@@ -29,19 +29,21 @@ supabase link --project-ref <your-project-ref>
 
 ### The existing production database
 
-It was originally built by pasting SQL into the dashboard, so tell the CLI which
-migrations it already has. The first two were applied by hand:
+It was built by hand from an early version of the schema: in December 2026 it had
+no `job_applications` table and most `user_profiles` columns were missing. Don't
+run `base_schema` on it. Back it up, then run `repair-partial-base.sql` followed
+by every later migration, pasted into the SQL Editor as one query. If any part
+fails, nothing is changed. On a Mac, this copies all of it:
 
 ```bash
-supabase migration repair --status applied 20260101000000 20260101000100
+cat supabase/repair-partial-base.sql $(ls supabase/migrations/*.sql | tail -n +2) | pbcopy
 ```
 
-If you already pasted any of the later files into the SQL editor, that's fine:
-they're written to be re-run safely. Then apply the rest:
+Then run `check.sql`: every row should say `true`. If you use the CLI later, tell
+it these migrations are already applied before the first `supabase db push`:
 
 ```bash
-supabase db push --dry-run   # review what will run
-supabase db push
+supabase migration repair --status applied $(ls supabase/migrations | cut -d_ -f1)
 ```
 
 ### A new / local database
