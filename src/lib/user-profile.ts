@@ -441,6 +441,21 @@ export function normalizeOnboardingProfile(row: Record<string, unknown>): UserPr
   };
 }
 
+/**
+ * The signup details that are still blank on an existing profile. Signup details
+ * can arrive late (after email confirmation), so they only fill gaps and never
+ * replace something the person has entered since.
+ */
+export function fillBlankProfileFields(
+  existing: Record<string, unknown>,
+  details: Record<string, unknown>
+): Record<string, unknown> {
+  const current = normalizeOnboardingProfile(existing) as unknown as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(details).filter(([field, value]) => value && !current[field])
+  );
+}
+
 export function buildDatabaseProfileUpdate(
   existing: Record<string, unknown>,
   body: ProfileUpdatePayload

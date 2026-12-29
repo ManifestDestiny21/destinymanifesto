@@ -11,6 +11,7 @@ import {
 } from "@/lib/validation";
 import {
   buildDatabaseProfileUpdate,
+  fillBlankProfileFields,
   normalizeOnboardingProfile,
 } from "@/lib/user-profile";
 import type { OnboardingProfileData } from "@/lib/types";
@@ -50,9 +51,7 @@ export async function POST(request: Request) {
     body.resume_url && isOwnResumePath(body.resume_url, user.id) ? body.resume_url : null;
   const onboardingData = body.profile_data ?? body.onboarding_data ?? { onboarding_step: 0 };
 
-  const signupData = {
-    user_id: user.id,
-    role: "job_seeker",
+  const details = {
     first_name: body.first_name,
     last_name: body.last_name,
     about: body.about,
@@ -69,13 +68,34 @@ export async function POST(request: Request) {
     heard_about_us: body.heard_about_us,
     preferred_name: body.preferred_name,
     search_radius_miles: body.search_radius_miles,
-    onboarding_completed: body.onboarding_completed,
-    onboarding_data: onboardingData,
+  };
+
+  let existing: Record<string, unknown> | null;
+  try {
+    existing = await getJobSeekerProfile(supabase, user.id);
+  } catch (err: unknown) {
+    return serverError("load profile", err, "Could not save your profile.");
+  }
+
+  const signupData = {
+    user_id: user.id,
+    role: "job_seeker",
+    ...(existing
+      ? fillBlankProfileFields(existing, details)
+      : {
+          ...details,
+          onboarding_completed: body.onboarding_completed,
+          onboarding_data: onboardingData,
+        }),
   };
 
   const { error } = await supabase
     .from("user_profiles")
     .upsert(signupData, { onConflict: "user_id" });
+
+  if (error && existing) {
+    return serverError("save profile", error, "Could not save your profile.");
+  }
 
   if (error) {
     // Minimal fallback if older required columns are absent

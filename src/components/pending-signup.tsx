@@ -1,11 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearPendingSignup, readPendingSignup } from "@/lib/pending-signup";
-import { clearOnboardingDraft } from "@/lib/user-profile";
 
-/** Saves the signup details that were waiting for email confirmation, then reloads with them. */
-export function PendingSignup({ userId }: { userId: string }) {
+type Props = { userId: string; children: React.ReactNode };
+
+const noSubscription = () => () => {};
+
+/**
+ * Saves the signup details that were waiting for email confirmation, then
+ * reloads with them. Onboarding stays hidden until that finishes, so nobody can
+ * type something that the save or the reload would throw away.
+ */
+export function PendingSignup({ userId, children }: Props) {
+  // `null` while rendering on the server, where localStorage can't be read.
+  const pending = useSyncExternalStore(
+    noSubscription,
+    () => readPendingSignup(userId) !== null,
+    () => null
+  );
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     const details = readPendingSignup(userId);
     if (!details) return;
@@ -14,16 +29,21 @@ export function PendingSignup({ userId }: { userId: string }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(details),
+      signal: AbortSignal.timeout(15_000),
     })
       .then((res) => {
-        // On a failure, keep the details and try again on the next visit.
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`Saving signup details failed (${res.status})`);
         clearPendingSignup(userId);
-        clearOnboardingDraft(userId);
         window.location.reload();
       })
-      .catch(() => {});
+      // Keep the details and try again on the next visit.
+      .catch(() => setFailed(true));
   }, [userId]);
 
-  return null;
+  if (pending === false || failed) return children;
+  return (
+    <p role="status" className="mx-auto max-w-lg px-6 py-12 text-sm text-[#7a7974]">
+      Getting your profile ready...
+    </p>
+  );
 }

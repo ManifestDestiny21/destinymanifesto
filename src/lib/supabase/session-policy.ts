@@ -1,7 +1,10 @@
 import { isProtectedPath } from "@/lib/auth/roles";
 
-/** Public pages that still look at the session (they redirect signed-in users). */
-const SESSION_AWARE_PATHS = new Set(["/", "/login", "/signup", "/admin"]);
+/** Reached from an emailed link, which signs the user in. Useless without a session. */
+const RESET_PASSWORD_PATH = "/reset-password";
+
+/** Pages outside the private areas that still look at the session. */
+const SESSION_AWARE_PATHS = new Set(["/", "/login", "/signup", "/admin", RESET_PASSWORD_PATH]);
 
 /**
  * Only these requests pay for a Supabase round trip in middleware. Static pages,
@@ -10,6 +13,11 @@ const SESSION_AWARE_PATHS = new Set(["/", "/login", "/signup", "/admin"]);
  */
 export function needsSessionCheck(pathname: string): boolean {
   return isProtectedPath(pathname) || SESSION_AWARE_PATHS.has(pathname);
+}
+
+/** Pages that should say "temporarily unavailable" during an outage, not act signed out. */
+export function requiresAuthService(pathname: string): boolean {
+  return isProtectedPath(pathname) || pathname === RESET_PASSWORD_PATH;
 }
 
 /**

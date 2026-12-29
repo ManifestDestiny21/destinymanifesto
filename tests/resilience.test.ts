@@ -268,7 +268,7 @@ describe("fetchSavedJobsForUser", () => {
 
 describe("session policy", () => {
   it("only checks the session for private and session-aware paths", () => {
-    for (const path of ["/dashboard", "/jobs", "/jobs/abc", "/profile", "/", "/login", "/signup", "/admin"]) {
+    for (const path of ["/dashboard", "/jobs", "/jobs/abc", "/profile", "/", "/login", "/signup", "/admin", "/reset-password"]) {
       expect(needsSessionCheck(path)).toBe(true);
     }
     for (const path of ["/terms", "/privacy", "/cookies", "/sw.js", "/manifest.webmanifest", "/api/jobs"]) {
@@ -309,6 +309,11 @@ describe("updateSession during a Supabase outage", () => {
       error: { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
     }));
     expect((await updateSession(request("/employer/dashboard"))).status).toBe(503);
+  });
+
+  it("doesn't tell someone resetting a password that their link expired", async () => {
+    withAuth(() => Promise.reject(new Error("network down")));
+    expect((await updateSession(request("/reset-password"))).status).toBe(503);
   });
 
   it("lets public pages load without a session", async () => {

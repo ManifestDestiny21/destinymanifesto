@@ -8,7 +8,7 @@ import { GET as authCallback } from "@/app/auth/callback/route";
 import { loadThread } from "@/lib/messaging/load";
 import { readPendingSignup, savePendingSignup } from "@/lib/pending-signup";
 import { resumeFileProblem } from "@/lib/resume-upload";
-import { buildDatabaseProfileUpdate, normalizeOnboardingProfile } from "@/lib/user-profile";
+import { buildDatabaseProfileUpdate, fillBlankProfileFields, normalizeOnboardingProfile } from "@/lib/user-profile";
 import { userProfilePatchSchema } from "@/lib/validation";
 import { fillTemplate } from "@/lib/writing-templates";
 
@@ -74,6 +74,23 @@ describe("profile updates", () => {
   });
   it("saving a resume changes nothing else", () => {
     expect(save({ resume_url: "u/resume.pdf" })).toMatchObject({ city: "Austin", state: "TX", preferred_name: "Sam", resume_url: "u/resume.pdf", onboarding_completed: true });
+  });
+});
+
+describe("signup details that arrive after onboarding has started", () => {
+  const details = {
+    first_name: "Sam", city: "Austin", state: null, resume_url: null, contact_consent: true, phone_visible_to_employers: false,
+  };
+
+  it("fill in a new profile", () => {
+    const blank = { first_name: null, city: null, contact_consent: false, onboarding_data: { onboarding_step: 0 } };
+    expect(fillBlankProfileFields(blank, details)).toEqual({ first_name: "Sam", city: "Austin", contact_consent: true });
+  });
+  it("never replace or blank out what was entered since", () => {
+    const started = {
+      first_name: null, city: null, state: "TX", resume_url: "u/resume.pdf", onboarding_data: { onboarding_step: 6, city: "Dallas" },
+    };
+    expect(fillBlankProfileFields(started, details)).toEqual({ first_name: "Sam", contact_consent: true });
   });
 });
 

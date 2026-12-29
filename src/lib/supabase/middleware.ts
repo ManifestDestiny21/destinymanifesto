@@ -8,7 +8,7 @@ import {
   isSeekerPath,
   getUserRole,
 } from "@/lib/auth/roles";
-import { isAuthOutage, needsSessionCheck } from "@/lib/supabase/session-policy";
+import { isAuthOutage, needsSessionCheck, requiresAuthService } from "@/lib/supabase/session-policy";
 
 const AUTH_TIMEOUT_MS = 5000;
 
@@ -116,7 +116,7 @@ export async function updateSession(request: NextRequest) {
 
   if (outage) {
     // Fail closed for private pages; let public pages load without a session.
-    return isProtectedPath(pathname) ? serviceUnavailable() : continueSignedOut(request);
+    return requiresAuthService(pathname) ? serviceUnavailable() : continueSignedOut(request);
   }
 
   if (isProtectedPath(pathname) && !user) {
