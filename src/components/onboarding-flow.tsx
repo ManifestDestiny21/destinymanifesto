@@ -43,12 +43,13 @@ export function OnboardingFlow({ profile }: Props) {
   const [step, setStep] = useState(
     localDraft?.step ?? profile.profile_data?.onboarding_step ?? 0
   );
+  // A blank in the draft never hides a saved answer, or the next save would erase it.
   const [preferredName, setPreferredName] = useState(
-    localDraft?.preferredName ?? profile.preferred_name ?? profile.first_name ?? ""
+    localDraft?.preferredName || profile.preferred_name || profile.first_name || ""
   );
-  const [city, setCity] = useState(localDraft?.city ?? location.city);
-  const [state, setState] = useState(localDraft?.state ?? location.state);
-  const [zip, setZip] = useState(localDraft?.zip ?? location.zip);
+  const [city, setCity] = useState(localDraft?.city || location.city);
+  const [state, setState] = useState(localDraft?.state || location.state);
+  const [zip, setZip] = useState(localDraft?.zip || location.zip);
   const [radius, setRadius] = useState<string>(
     localDraft?.radius ??
       RADIUS_OPTIONS.find((option) => option.miles === profile.search_radius_miles)?.label ??

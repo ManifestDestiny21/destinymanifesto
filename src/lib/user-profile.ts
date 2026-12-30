@@ -456,6 +456,11 @@ export function fillBlankProfileFields(
   );
 }
 
+/** The profile as it will look once these signup details have been saved. */
+export function withSignupDetails(profile: UserProfile, details: Record<string, unknown>): UserProfile {
+  return { ...profile, ...fillBlankProfileFields(profile as unknown as Record<string, unknown>, details) };
+}
+
 export function buildDatabaseProfileUpdate(
   existing: Record<string, unknown>,
   body: ProfileUpdatePayload

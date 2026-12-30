@@ -8,7 +8,7 @@ import { GET as authCallback } from "@/app/auth/callback/route";
 import { loadThread } from "@/lib/messaging/load";
 import { readPendingSignup, savePendingSignup } from "@/lib/pending-signup";
 import { resumeFileProblem } from "@/lib/resume-upload";
-import { buildDatabaseProfileUpdate, fillBlankProfileFields, normalizeOnboardingProfile } from "@/lib/user-profile";
+import { buildDatabaseProfileUpdate, buildOnboardingPayload, fillBlankProfileFields, normalizeOnboardingProfile, withSignupDetails } from "@/lib/user-profile";
 import { userProfilePatchSchema } from "@/lib/validation";
 import { fillTemplate } from "@/lib/writing-templates";
 
@@ -91,6 +91,16 @@ describe("signup details that arrive after onboarding has started", () => {
       first_name: null, city: null, state: "TX", resume_url: "u/resume.pdf", onboarding_data: { onboarding_step: 6, city: "Dallas" },
     };
     expect(fillBlankProfileFields(started, details)).toEqual({ first_name: "Sam", contact_consent: true });
+  });
+  it("aren't erased by onboarding when the save finished after a timeout", () => {
+    // What the page loaded, before the slow save landed in the database.
+    const loaded = normalizeOnboardingProfile({ user_id: "u", first_name: null, city: null, onboarding_data: {} });
+    const shown = withSignupDetails(loaded, details);
+    const payload = buildOnboardingPayload({
+      step: 1, preferredName: shown.first_name ?? "", city: shown.city ?? "", state: "", zip: "", radius: "", stepValues: {},
+    });
+    const saved = { user_id: "u", first_name: "Sam", city: "Austin", onboarding_data: {} };
+    expect(buildDatabaseProfileUpdate(saved, payload)).toMatchObject({ city: "Austin" });
   });
 });
 

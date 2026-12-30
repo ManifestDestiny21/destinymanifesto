@@ -37,7 +37,11 @@ export default async function OnboardingPage() {
     return <OnboardingSetupError />;
   }
 
-  const flow = <OnboardingFlow profile={normalizeOnboardingProfile(profile)} />;
+  const normalized = normalizeOnboardingProfile(profile);
   // No name yet means the signup details may still be waiting on this device.
-  return profile.first_name ? flow : <PendingSignup userId={user.id}>{flow}</PendingSignup>;
+  return profile.first_name ? (
+    <OnboardingFlow profile={normalized} />
+  ) : (
+    <PendingSignup profile={normalized} />
+  );
 }

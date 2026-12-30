@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { OnboardingFlow } from "@/components/onboarding-flow";
 import { clearPendingSignup, readPendingSignup } from "@/lib/pending-signup";
+import type { UserProfile } from "@/lib/types";
+import { withSignupDetails } from "@/lib/user-profile";
 
-type Props = { userId: string; children: React.ReactNode };
+type Props = { profile: UserProfile };
 
 const noSubscription = () => () => {};
 
@@ -12,7 +15,8 @@ const noSubscription = () => () => {};
  * reloads with them. Onboarding stays hidden until that finishes, so nobody can
  * type something that the save or the reload would throw away.
  */
-export function PendingSignup({ userId, children }: Props) {
+export function PendingSignup({ profile }: Props) {
+  const userId = profile.user_id;
   // `null` while rendering on the server, where localStorage can't be read.
   const pending = useSyncExternalStore(
     noSubscription,
@@ -40,7 +44,12 @@ export function PendingSignup({ userId, children }: Props) {
       .catch(() => setFailed(true));
   }, [userId]);
 
-  if (pending === false || failed) return children;
+  if (pending === false) return <OnboardingFlow profile={profile} />;
+  if (failed) {
+    // The save may still have gone through (a timeout, say). Start from the same
+    // details so that saving onboarding can't blank them out.
+    return <OnboardingFlow profile={withSignupDetails(profile, readPendingSignup(userId) ?? {})} />;
+  }
   return (
     <p role="status" className="mx-auto max-w-lg px-6 py-12 text-sm text-[#7a7974]">
       Getting your profile ready...

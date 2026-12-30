@@ -100,8 +100,11 @@ describe("repairing the live database", () => {
   }, 30_000);
 
   it("points out access rules that aren't ours", async () => {
-    const live = await build(LIVE, 'create policy "Enable read for all" on public.user_profiles for select using (true);', REPAIR);
+    const extra = `create policy "Enable read for all" on public.user_profiles for select using (true);
+      create policy "Public resumes" on storage.objects for select using (true);`;
+    const live = await build(LIVE, extra, REPAIR);
     expect((await check(live)).filter((r) => !r.ok)).toEqual([
+      { item: "Unexpected rule on storage.objects: Public resumes", ok: false },
       { item: "Unexpected rule on user_profiles: Enable read for all", ok: false },
     ]);
   }, 30_000);
