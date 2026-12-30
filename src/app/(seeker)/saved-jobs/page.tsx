@@ -93,12 +93,14 @@ export default async function SavedJobsPage() {
                     View job
                   </Link>
                 ) : null}
-                <Link
-                  href="/messages/compose"
-                  className="rounded-xl border px-3 py-1.5 text-xs font-semibold"
-                >
-                  Follow up
-                </Link>
+                {application.status !== "saved" ? (
+                  <Link
+                    href="/messages"
+                    className="rounded-xl border px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Messages
+                  </Link>
+                ) : null}
               </div>
             </Card>
           ))}

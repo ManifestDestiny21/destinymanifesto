@@ -16,6 +16,7 @@ import {
   fetchLiveJobs,
   isDemoModeEnabled,
 } from "@/lib/jobs/fetch-jobs";
+import { fetchWithTimeout } from "@/lib/supabase/fetch";
 import { updateSession } from "@/lib/supabase/middleware";
 import { isAuthOutage, needsSessionCheck } from "@/lib/supabase/session-policy";
 import type { Job } from "@/lib/types";
@@ -267,10 +268,10 @@ describe("fetchSavedJobsForUser", () => {
 
 describe("session policy", () => {
   it("only checks the session for private and session-aware paths", () => {
-    for (const path of ["/dashboard", "/jobs", "/jobs/abc", "/profile", "/", "/login", "/signup", "/admin"]) {
+    for (const path of ["/dashboard", "/jobs", "/jobs/abc", "/profile", "/", "/login", "/signup", "/admin", "/reset-password"]) {
       expect(needsSessionCheck(path)).toBe(true);
     }
-    for (const path of ["/terms", "/privacy", "/cookies", "/sw.js", "/manifest.webmanifest", "/api/jobs", "/service-unavailable"]) {
+    for (const path of ["/terms", "/privacy", "/cookies", "/sw.js", "/manifest.webmanifest", "/api/jobs"]) {
       expect(needsSessionCheck(path)).toBe(false);
     }
   });
@@ -298,7 +299,7 @@ describe("updateSession during a Supabase outage", () => {
     withAuth(() => Promise.reject(new Error("network down")));
     const res = await updateSession(request("/dashboard"));
     expect(res.status).toBe(503);
-    expect(res.headers.get("x-middleware-rewrite")).toContain("/service-unavailable");
+    expect(await res.text()).toContain("temporarily unavailable");
     expect(res.headers.get("retry-after")).toBe("30");
   });
 
@@ -310,11 +311,27 @@ describe("updateSession during a Supabase outage", () => {
     expect((await updateSession(request("/employer/dashboard"))).status).toBe(503);
   });
 
+  it("doesn't tell someone resetting a password that their link expired", async () => {
+    withAuth(() => Promise.reject(new Error("network down")));
+    expect((await updateSession(request("/reset-password"))).status).toBe(503);
+  });
+
   it("lets public pages load without a session", async () => {
     withAuth(() => Promise.reject(new Error("network down")));
     const res = await updateSession(request("/login"));
     expect(res.status).toBe(200);
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("hides session cookies from public pages so they don't retry the failing service", async () => {
+    withAuth(() => Promise.reject(new Error("network down")));
+    const res = await updateSession(
+      new NextRequest("http://localhost/", { headers: { cookie: "sb-x-auth-token.0=abc; theme=dark" } })
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware-request-cookie")).toBe("theme=dark");
+    // The browser's own cookies are left alone.
+    expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("still redirects a normal signed-out visitor to login", async () => {
@@ -345,5 +362,16 @@ describe("updateSession during a Supabase outage", () => {
     const res = await updateSession(request("/terms"));
     expect(res.status).toBe(200);
     expect(getUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchWithTimeout", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("gives up on a server that never answers", async () => {
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) =>
+      new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)))
+    );
+    await expect(fetchWithTimeout(20)("https://example.test")).rejects.toThrow(/timeout/i);
   });
 });

@@ -7,11 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getHomePath, getUserRole } from "@/lib/auth/roles";
 
 type Props = {
-  searchParams: Promise<{ role?: string }>;
+  searchParams: Promise<{ role?: string; notice?: string }>;
 };
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { role } = await searchParams;
+  const { role, notice } = await searchParams;
   const isJobSeeker = role === "job-seeker";
 
   const supabase = await createClient();
@@ -40,6 +40,12 @@ export default async function LoginPage({ searchParams }: Props) {
         </p>
       </div>
 
+      {notice === "link" ? (
+        <p role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+          Try signing in: your email may already be confirmed. If not, you can send yourself a new
+          confirmation link after you try.
+        </p>
+      ) : null}
       <AuthForm mode="login" role={isJobSeeker ? "job-seeker" : "employer"} />
 
       <p className="mt-4 text-center text-sm text-slate-600">

@@ -1,4 +1,3 @@
-import { AiBadge } from "@/components/ui/ai-badge";
 import { Card } from "@/components/ui/card";
 import type { Resource } from "@/lib/types";
 
@@ -12,12 +11,11 @@ export function ResourceCard({ resource }: { resource: Resource }) {
           </p>
           <h3 className="mt-0.5 font-semibold text-[#28251d]">{resource.name}</h3>
         </div>
-        <AiBadge />
       </div>
       <p className="mt-2 text-sm text-[#7a7974]">
-        {resource.location} · {resource.distance}
+        {resource.location}
       </p>
-      <p className="mt-2 text-sm leading-relaxed">{resource.aiSummary}</p>
+      <p className="mt-2 text-sm leading-relaxed">{resource.summary}</p>
       <p className="mt-2 text-xs text-[#7a7974]">Eligibility: {resource.eligibility}</p>
       <p className="text-xs text-[#7a7974]">Contact: {resource.contact}</p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -29,18 +27,6 @@ export function ResourceCard({ resource }: { resource: Resource }) {
         >
           Open link
         </a>
-        <button
-          type="button"
-          className="rounded-xl border border-[#7a7974]/30 px-3 py-1.5 text-xs font-semibold"
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          className="rounded-xl border border-[#b8860b]/40 bg-[#b8860b]/10 px-3 py-1.5 text-xs font-semibold text-[#964219]"
-        >
-          Add reminder
-        </button>
       </div>
     </Card>
   );

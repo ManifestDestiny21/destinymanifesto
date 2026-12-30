@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { DeleteAccountSection } from "@/components/delete-account-section";
+import { ResumeSection } from "@/components/resume-section";
 import { SettingsForm } from "@/components/settings-form";
 import { requireRole } from "@/lib/auth/guards";
 import { bootstrapJobSeekerProfile } from "@/lib/user-profile-server";
@@ -29,6 +30,7 @@ export default async function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" subtitle="You control what you share." />
+      <ResumeSection userId={user.id} hasResume={Boolean(profile.resume_url)} />
       <SettingsForm profile={normalizeOnboardingProfile(profile)} />
       <DeleteAccountSection role="job_seeker" />
     </div>

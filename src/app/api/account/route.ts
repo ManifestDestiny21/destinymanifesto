@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { serverError } from "@/lib/api-errors";
+import { requireApiUser } from "@/lib/auth/api";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { parseJsonBody } from "@/lib/validation";
 
 const deleteSchema = z.object({ confirm: z.literal("DELETE") });
@@ -16,13 +16,9 @@ const deleteSchema = z.object({ confirm: z.literal("DELETE") });
  * in Storage, which doesn't cascade, so they're removed first.
  */
 export async function DELETE(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiUser();
+  if ("error" in auth) return auth.error;
+  const { supabase, user } = auth;
 
   const limited = await enforceRateLimit(supabase, "account:delete");
   if (limited) return limited;

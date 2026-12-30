@@ -312,6 +312,7 @@ export type ProfileUpdatePayload = {
   search_radius_miles?: number | null;
   profile_data?: OnboardingProfileData | null;
   onboarding_completed?: boolean;
+  resume_url?: string;
 };
 
 export function mergeProfileData(
@@ -440,6 +441,26 @@ export function normalizeOnboardingProfile(row: Record<string, unknown>): UserPr
   };
 }
 
+/**
+ * The signup details that are still blank on an existing profile. Signup details
+ * can arrive late (after email confirmation), so they only fill gaps and never
+ * replace something the person has entered since.
+ */
+export function fillBlankProfileFields(
+  existing: Record<string, unknown>,
+  details: Record<string, unknown>
+): Record<string, unknown> {
+  const current = normalizeOnboardingProfile(existing) as unknown as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(details).filter(([field, value]) => value && !current[field])
+  );
+}
+
+/** The profile as it will look once these signup details have been saved. */
+export function withSignupDetails(profile: UserProfile, details: Record<string, unknown>): UserProfile {
+  return { ...profile, ...fillBlankProfileFields(profile as unknown as Record<string, unknown>, details) };
+}
+
 export function buildDatabaseProfileUpdate(
   existing: Record<string, unknown>,
   body: ProfileUpdatePayload
@@ -451,14 +472,20 @@ export function buildDatabaseProfileUpdate(
 
   const onboardingData: OnboardingProfileData = {
     ...mergedData,
-    preferred_name: body.preferred_name ?? mergedData.preferred_name,
-    city: body.city ?? mergedData.city,
-    state: body.state ?? mergedData.state,
-    zip_code: body.zip_code ?? mergedData.zip_code,
-    search_radius_miles: body.search_radius_miles ?? mergedData.search_radius_miles,
   };
+  // Some fields live both in onboarding_data and in their own column, and the
+  // column wins when reading, so write both. `null` clears; `undefined` keeps.
+  const columns: Record<string, unknown> = {};
+  for (const field of ["preferred_name", "city", "state", "zip_code", "search_radius_miles"] as const) {
+    const value = body[field];
+    if (value === undefined) continue;
+    Object.assign(onboardingData, { [field]: value ?? undefined });
+    if (field in existing) columns[field] = value;
+  }
+  if (body.resume_url !== undefined) columns.resume_url = body.resume_url;
 
   const update: Record<string, unknown> = {
+    ...columns,
     onboarding_data: onboardingData,
     onboarding_completed:
       body.onboarding_completed !== undefined

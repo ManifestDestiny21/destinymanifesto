@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dismissJobReports, reviewMessage, setEmployerStatus, setJobHidden } from "@/app/admin/actions";
+import { dismissJobReports, reviewEvidence, reviewMessage, setEmployerStatus, setJobHidden } from "@/app/admin/actions";
 import { SCAM_SIGNAL_LABELS, type ScamSignal } from "@/lib/messaging/scam-signals";
 import { requireAdmin } from "@/lib/auth/guards";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,6 +22,7 @@ type Company = {
   location: string | null;
   description: string | null;
   approval_status: string;
+  review_note: string | null;
   created_at: string;
 };
 
@@ -32,6 +33,18 @@ type Report = {
   details: string | null;
   created_at: string;
   jobs: { title: string; employer_id: string; hidden: boolean } | null;
+};
+
+/** Copy of reported content whose original has been deleted. */
+type Evidence = {
+  id: string;
+  subject_user_id: string | null;
+  company_name: string | null;
+  title: string | null;
+  content: string | null;
+  reasons: string[];
+  details: string | null;
+  source_removed_at: string;
 };
 
 type HiddenJob = { id: string; title: string; hidden_reason: string | null; employer_id: string };
@@ -74,15 +87,15 @@ export default async function AdminPage() {
     );
   }
 
-  const [pending, rejected, reports, hiddenJobs] = await Promise.all([
+  const [pending, rejected, reports, hiddenJobs, removed] = await Promise.all([
     admin
       .from("company_profiles")
-      .select("user_id, company_name, website, location, description, approval_status, created_at")
+      .select("user_id, company_name, website, location, description, approval_status, review_note, created_at")
       .eq("approval_status", "pending")
       .order("created_at", { ascending: true }),
     admin
       .from("company_profiles")
-      .select("user_id, company_name, website, location, description, approval_status, created_at")
+      .select("user_id, company_name, website, location, description, approval_status, review_note, created_at")
       .eq("approval_status", "rejected")
       .order("reviewed_at", { ascending: false })
       .limit(20),
@@ -96,6 +109,13 @@ export default async function AdminPage() {
       .select("id, title, hidden_reason, employer_id")
       .eq("hidden", true)
       .order("created_at", { ascending: false })
+      .limit(50),
+    admin
+      .from("moderation_evidence")
+      .select("id, subject_user_id, company_name, title, content, reasons, details, source_removed_at")
+      .not("source_removed_at", "is", null)
+      .is("reviewed_at", null)
+      .order("source_removed_at", { ascending: true })
       .limit(50),
   ]);
 
@@ -137,7 +157,7 @@ export default async function AdminPage() {
   const companyNames = new Map((messageCompanies ?? []).map((c) => [c.user_id, c.company_name]));
 
   const loadError =
-    pending.error ?? rejected.error ?? reports.error ?? hiddenJobs.error ?? flaggedMessages.error ?? messageReports.error;
+    pending.error ?? rejected.error ?? reports.error ?? hiddenJobs.error ?? flaggedMessages.error ?? messageReports.error ?? removed.error;
   if (loadError) {
     console.error("[admin] load:", loadError.message);
   }
@@ -150,6 +170,8 @@ export default async function AdminPage() {
       if (data.user?.email) emails.set(company.user_id, data.user.email);
     })
   );
+
+  const removedItems = (removed.data ?? []) as Evidence[];
 
   // Group open reports by job.
   const reportsByJob = new Map<string, Report[]>();
@@ -305,6 +327,53 @@ export default async function AdminPage() {
       </section>
 
       <section>
+        <h2 className="text-xl font-semibold">Deleted after being reported ({removedItems.length})</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          The listing, message or account was deleted before anyone reviewed the report. This is
+          the copy saved when it was reported.
+        </p>
+        <div className="mt-4 space-y-3">
+          {removedItems.length === 0 ? (
+            <p className="text-sm text-slate-500">None.</p>
+          ) : (
+            removedItems.map((item) => (
+              <div key={item.id} className="rounded-xl bg-white p-4 shadow-sm">
+                <p className="font-semibold">{item.title ?? "Deleted job"}</p>
+                <p className="text-xs text-slate-500">
+                  {item.company_name ?? "Not from an employer"} · deleted{" "}
+                  {new Date(item.source_removed_at).toLocaleString()}
+                </p>
+                <p className="mt-2 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-3 text-sm">
+                  {item.content}
+                </p>
+                <p className="mt-2 text-xs text-slate-700">
+                  🚩{" "}
+                  {item.reasons
+                    .map((reason) => REASON_LABELS[reason] ?? SCAM_SIGNAL_LABELS[reason as ScamSignal] ?? reason)
+                    .join(", ")}
+                  {item.details ? ` — ${item.details}` : ""}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {item.company_name && item.subject_user_id ? (
+                    <StatusButton
+                      userId={item.subject_user_id}
+                      status="rejected"
+                      label="Reject this employer"
+                      className="bg-red-700 text-white"
+                    />
+                  ) : null}
+                  <form action={reviewEvidence}>
+                    <input type="hidden" name="evidenceId" value={item.id} />
+                    <button className={`${button} border border-slate-300`}>Mark handled</button>
+                  </form>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      <section>
         <h2 className="text-xl font-semibold">Hidden listings</h2>
         <div className="mt-4 space-y-2">
           {(hiddenJobs.data ?? []).length === 0 ? (
@@ -377,6 +446,9 @@ function CompanyCard({
             {company.website ? `Unusual website: ${company.website}` : "No website given"}
           </p>
         )}
+        {company.review_note ? (
+          <p className="mt-1 text-sm font-medium text-amber-800">{company.review_note}</p>
+        ) : null}
         {company.description ? (
           <p className="mt-2 line-clamp-3 text-sm text-slate-700">{company.description}</p>
         ) : null}

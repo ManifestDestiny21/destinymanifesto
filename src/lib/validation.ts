@@ -96,6 +96,7 @@ export const userProfilePatchSchema = z.object({
   search_radius_miles: z.number().int().min(0).max(500).nullish(),
   profile_data: onboardingDataSchema.nullish(),
   onboarding_completed: z.boolean().optional(),
+  resume_url: z.string().max(200).optional(),
 });
 
 export const jobApplicationSchema = z.object({

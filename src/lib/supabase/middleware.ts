@@ -8,7 +8,7 @@ import {
   isSeekerPath,
   getUserRole,
 } from "@/lib/auth/roles";
-import { isAuthOutage, needsSessionCheck } from "@/lib/supabase/session-policy";
+import { isAuthOutage, needsSessionCheck, requiresAuthService } from "@/lib/supabase/session-policy";
 
 const AUTH_TIMEOUT_MS = 5000;
 
@@ -40,12 +40,51 @@ async function getUserSafely(
   }
 }
 
-/** 503 for protected pages while auth is down; the URL stays put so a refresh retries. */
-function serviceUnavailable(request: NextRequest) {
-  return NextResponse.rewrite(new URL("/service-unavailable", request.url), {
+const UNAVAILABLE_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temporarily unavailable · Destiny Manifesto</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f6f2;color:#28251d;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:26rem;padding:1.5rem}h1{font-size:1.5rem}p{line-height:1.6;color:#5f5e59}a{color:#01696f;font-weight:600}
+</style>
+</head>
+<body><main>
+<h1>We'll be right back</h1>
+<p>Sign-in is temporarily unavailable. Nothing you've saved has been lost. Please wait a minute and refresh this page.</p>
+<p><a href="/">Go to the home page</a></p>
+</main></body>
+</html>`;
+
+/**
+ * 503 for protected pages while auth is down; the URL stays put so a refresh
+ * retries. Sent directly, because Next.js turns a rewrite's 503 into a 200,
+ * which uptime monitors would read as healthy.
+ */
+function serviceUnavailable() {
+  return new NextResponse(UNAVAILABLE_HTML, {
     status: 503,
-    headers: { "Retry-After": "30", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "30", "Cache-Control": "no-store" },
   });
+}
+
+/**
+ * Continue as a signed-out visitor. Hiding the session cookies from this one
+ * request stops the page from asking the failing auth service all over again.
+ * The browser keeps its cookies, so nobody is actually signed out.
+ */
+function continueSignedOut(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  const cookies = request.cookies
+    .getAll()
+    .filter(({ name }) => !name.startsWith("sb-"))
+    .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+    .join("; ");
+  if (cookies) headers.set("cookie", cookies);
+  else headers.delete("cookie");
+  return NextResponse.next({ request: { headers } });
 }
 
 export async function updateSession(request: NextRequest) {
@@ -77,7 +116,7 @@ export async function updateSession(request: NextRequest) {
 
   if (outage) {
     // Fail closed for private pages; let public pages load without a session.
-    return isProtectedPath(pathname) ? serviceUnavailable(request) : response;
+    return requiresAuthService(pathname) ? serviceUnavailable() : continueSignedOut(request);
   }
 
   if (isProtectedPath(pathname) && !user) {

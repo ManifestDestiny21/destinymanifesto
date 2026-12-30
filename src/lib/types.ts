@@ -8,6 +8,7 @@ export type CompanyProfile = {
   felon_friendly: boolean;
   approval_status?: "pending" | "approved" | "rejected";
   reviewed_at?: string | null;
+  review_note?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -130,21 +131,10 @@ export type Resource = {
   name: string;
   category: string;
   location: string;
-  distance: string;
   eligibility: string;
   contact: string;
   link: string;
-  aiSummary: string;
-};
-
-export type Message = {
-  id: string;
-  type: "employer" | "coach" | "support" | "draft";
-  from: string;
-  subject: string;
-  preview: string;
-  date: string;
-  unread: boolean;
+  summary: string;
 };
 
 export type LawArticle = {
@@ -154,31 +144,6 @@ export type LawArticle = {
   summary: string;
   /** State code (e.g. TN, KY) or "US" for national */
   state?: string;
-};
-
-export type Meeting = {
-  id: string;
-  title: string;
-  type: string;
-  /** Human-readable when, e.g. "July 25, 10:00 AM" */
-  date: string;
-  /** ISO start — used to hide past meetings automatically */
-  startsAt?: string;
-  location: string;
-  distance: string;
-  online: boolean;
-};
-
-export type HousingOption = {
-  id: string;
-  name: string;
-  type: string;
-  cost: string;
-  distance: string;
-  location?: string;
-  acceptsFelony?: boolean;
-  transitAccess: boolean;
-  waitlistOpen: boolean;
 };
 
 export type ApplicationStatus = "saved" | "applied" | "interview" | "offer" | "closed";
