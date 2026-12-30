@@ -1,7 +1,8 @@
 -- One-off repair for the live database, which was built from an early version of
 -- the schema: job_applications and most of the user_profiles columns are missing.
 -- Run this INSTEAD of 20260101000000_base_schema, then the other migrations in
--- order (see README.md). Only adds what's missing. Safe to re-run.
+-- order (see README.md). Adds what's missing and removes
+-- duplicate profiles. Safe to re-run.
 
 alter table public.jobs add column if not exists employment_type text;
 alter table public.jobs add column if not exists schedule text;
@@ -44,6 +45,35 @@ create table if not exists public.job_applications (
   updated_at timestamp with time zone not null default timezone('utc'::text, now()),
   unique (user_id, job_id)
 );
+
+-- The live table allowed several profiles per user. Keep each person's finished
+-- profile, or their most recently updated one. Back up first.
+delete from public.user_profiles p
+using (
+  select id, row_number() over (
+    partition by user_id
+    order by coalesce(onboarding_completed, false) desc, updated_at desc nulls last, created_at desc nulls last
+  ) as position
+  from public.user_profiles
+  where user_id is not null
+) ranked
+where p.id = ranked.id and ranked.position > 1;
+
+update public.user_profiles
+set onboarding_completed = coalesce(onboarding_completed, false),
+    created_at = coalesce(created_at, now()),
+    updated_at = coalesce(updated_at, now())
+where onboarding_completed is null or created_at is null or updated_at is null;
+
+alter table public.user_profiles
+  alter column id set default gen_random_uuid(),
+  alter column user_id set not null,
+  alter column onboarding_completed set default false,
+  alter column onboarding_completed set not null,
+  alter column created_at set default timezone('utc'::text, now()),
+  alter column created_at set not null,
+  alter column updated_at set default timezone('utc'::text, now()),
+  alter column updated_at set not null;
 
 -- Saving a profile relies on there being one row per user.
 do $$

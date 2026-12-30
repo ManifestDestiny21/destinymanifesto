@@ -26,8 +26,19 @@ insert into auth.users values
   ('${EMPLOYER}', 'e@example.test', '{"role":"employer"}', '{}'), ('${SEEKER}', 's@example.test', '{"role":"job_seeker"}', '{}');
 insert into public.company_profiles (user_id, company_name) values ('${EMPLOYER}', 'Good Co');
 insert into public.jobs (id, employer_id, title, location, description) values ('${JOB}', '${EMPLOYER}', 'Packer', 'Austin, TX', 'Pack');
-${read("migrations/20260101000100_fix_onboarding.sql")}
-insert into public.user_profiles (user_id, role, onboarding_step, onboarding_data) values ('${SEEKER}', 'job_seeker', 4, '{"skills":"driving"}');
+create table public.employers (id uuid primary key, user_id uuid, company_name text, created_at timestamptz not null default now());
+alter table public.employers enable row level security;
+create table public.user_profiles (
+  id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, role text,
+  onboarding_completed boolean, onboarding_step integer, onboarding_data jsonb, created_at timestamptz, updated_at timestamptz);
+alter table public.user_profiles enable row level security;
+create policy "Users can select own profile" on public.user_profiles for select to authenticated using (auth.uid() = user_id);
+create policy "Users can insert own profile" on public.user_profiles for insert to authenticated with check (auth.uid() = user_id);
+create policy "Users can update own profile" on public.user_profiles for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+insert into public.user_profiles (user_id, role, onboarding_completed, onboarding_step, onboarding_data, created_at, updated_at) values
+  ('${SEEKER}', 'job_seeker', false, 1, '{"city":"Austin"}', '2026-07-13', '2026-07-14 03:18'),
+  ('${SEEKER}', 'job_seeker', true, 4, '{"skills":"driving"}', '2026-07-13', '2026-07-14 03:20'),
+  ('${SEEKER}', 'job_seeker', false, 1, '{"city":"Dallas"}', '2026-07-13', '2026-07-14 03:28');
 `;
 const OLD_POLICIES = `
 alter table public.jobs enable row level security; alter table public.company_profiles enable row level security;
@@ -43,17 +54,15 @@ async function build(...scripts: string[]) {
   return db;
 }
 const rows = async (db: PGlite, query: string) => (await db.query<Record<string, unknown>>(query)).rows;
-// The live onboarding_data column is NOT NULL and new databases allow null. Stricter is fine: the app always sets it.
-const shape = async (db: PGlite) =>
-  (await rows(db, SHAPE)).map((r) => String(r.x).replace(/(user_profiles\.onboarding_data jsonb) (YES|NO)/, "$1"));
+const shape = async (db: PGlite) => (await rows(db, SHAPE)).map((r) => String(r.x));
 const check = (db: PGlite) => rows(db, read("check.sql"));
 
 const SHAPE = `
   select 'column ' || table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable as x
-    from information_schema.columns where table_schema = 'public'
+    from information_schema.columns where table_schema = 'public' and table_name <> 'employers'
   union all select 'policy ' || tablename || ': ' || policyname || ' ' || cmd || ' ' || coalesce(qual, '') || ' ' || coalesce(with_check, '') from pg_policies
   union all select 'trigger ' || tgrelid::regclass || ' ' || tgname from pg_trigger where not tgisinternal
-  union all select 'rls ' || relname || ' ' || relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
+  union all select 'rls ' || relname || ' ' || relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname <> 'employers'
   order by 1`;
 
 describe("repairing the live database", () => {
@@ -71,7 +80,7 @@ describe("repairing the live database", () => {
       expect(result).toHaveLength(8);
       expect(result.every((r) => r.ok)).toBe(true);
 
-      // Nothing that was there is lost, and running it again changes nothing.
+      // The finished profile is the one that's kept, and running it again changes nothing.
       await live.exec(REPAIR);
       expect(await rows(live, "select role, onboarding_step, onboarding_data from user_profiles")).toEqual([
         { role: "job_seeker", onboarding_step: 4, onboarding_data: { skills: "driving" } },
